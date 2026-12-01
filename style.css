@@ -5463,3 +5463,13 @@ button.ock-b:not(:disabled):active{transform:translate(-50%,-50%) scale(.97)}
 .esp-chat+.ewc-cnt{margin-top:12px}
 @media (prefers-reduced-motion:reduce){.esp-st-t::before{transition:none}}
 /* ===== EMS-2-css-end ===== */
+/* ===== EMS-5-css-begin (1 Des 2026): Speaking, pemilih suara perangkat. Radius maks 12px; token :root yang ada. ===== */
+.esp-vs{margin-top:16px}
+.esp-vs-l{display:block;margin-bottom:8px;font-weight:600;font-size:calc(14px * var(--fs));color:var(--ink)}
+.esp-vs-r{display:flex;gap:8px;align-items:stretch}
+.esp-vs select{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1.5px solid var(--rule);border-radius:12px;background:var(--raise);color:var(--ink);font:500 calc(15px * var(--fs)) var(--sans)}
+.esp-vs select:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.esp-vs select:disabled{opacity:.55}
+.esp-vs .btn{flex:none;min-width:72px}
+.esp-vs .nw-fine{margin-top:8px}
+/* ===== EMS-5-css-end ===== */
