@@ -5441,3 +5441,25 @@ button.ock-b:not(:disabled):active{transform:translate(-50%,-50%) scale(.97)}
 .ek-n{display:inline-block;margin-left:4px;padding:0 8px;border-radius:8px;background:var(--nw1s,var(--rule));color:var(--ink);font:700 calc(12px * var(--fs))/1.6 var(--sans)}
 .ek-acts{margin:8px 0 0;display:flex;justify-content:flex-end}
 /* ===== EMC-2a-css-end ===== */
+/* ===== EMS-2-css-begin (1 Des 2026): English Mastery > Speaking, obrolan suara dua arah. Radius maks 12px; token yang ada; target sentuh 44px; tanpa animasi berulang. Membalik: hapus blok ini. ===== */
+.esp-mode{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.esp-chat{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.esp-m{max-width:92%;padding:10px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--raise)}
+.esp-m p{margin:0;font-size:calc(15px * var(--fs));line-height:1.5;overflow-wrap:anywhere}
+.esp-u{justify-self:end;border-color:var(--nw1,var(--teal))}
+.esp-ai{justify-self:start}
+.esp-fix{margin-top:8px!important;font-size:calc(13px * var(--fs))!important}
+.esp-fix i{display:block;margin-top:2px;color:var(--mute);font-style:normal}
+.esp-ta{min-height:88px}
+.esp-stat{margin:12px 0 0;padding:12px 14px;border:1px solid var(--rule);border-radius:12px;background:var(--raise)}
+.esp-stat p{margin:0;overflow-wrap:anywhere}
+.esp-st-t{display:flex;align-items:center;gap:8px;font:600 calc(15px * var(--fs))/1.4 var(--sans)}
+.esp-st-t::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--mute);transition:background-color .2s}
+.esp-f-dengar::before{background:var(--teal)}
+.esp-f-ai-bicara::before,.esp-f-mikir::before{background:var(--nw1,var(--teal));opacity:.7}
+.esp-live{margin-top:6px!important;min-height:1.5em;color:var(--mute);font-size:calc(14px * var(--fs));line-height:1.5}
+.esp-stat-no{border-color:var(--bad)}
+.esp-stat-no p{color:var(--bad);font-size:calc(14px * var(--fs));line-height:1.5}
+.esp-chat+.ewc-cnt{margin-top:12px}
+@media (prefers-reduced-motion:reduce){.esp-st-t::before{transition:none}}
+/* ===== EMS-2-css-end ===== */
