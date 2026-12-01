@@ -513,7 +513,17 @@ function hfUlas(card, grade, today) {   // -> kartu baru (masukan tidak diubah);
   ivl = Math.min(HF.ivlMax, Math.max(1, ivl));
   return { id: c.id, due: snAddDays(today, ivl), ivl, ease, reps, lapses, mulai: c.mulai || today, last: today };
 }
-function hfAntrean(cards, today, batas) {   // -> { ulang: jatuh tempo (paling telat dulu), baru: sisa jatah hari ini, jatah, total, buang }
+/* ===== OTH-6h10a-begin (28 Nov 2026): H10-1 = kartu BARU keluar menurut urutan deck, bukan abjad id (pilihan A dari audit H10-0: bacaan shalat dulu keluar duasujud, fatihah, iftitah1, ...). hfBandingBaru(urut) = pembanding kartu baru: tanpa fungsi urut = urut id (perilaku lama); dengan urut(id) -> bilangan bulat >= 0, kartu berurutan didahulukan menurut angka itu, sisanya (buatan sendiri, dll.) sesudahnya menurut id. Kartu yang sudah pernah diulas, jatah per hari, id kartu, dan simpanan TIDAK berubah. Dipakai hfAntrean, hfvModel, dan (lewat hfvModel) hfvAksi: ketiganya HARUS memakai urutan yang sama. Membalik: hapus blok ini dan blok 6h10b, kembalikan sambungan bertanda H10-1 (parameter urut). ===== */
+function hfBandingBaru(urut) {   // MURNI, tidak melempar: -> pembanding; urut ditanya sekali per id
+  const r = new Map();
+  const no = id => {
+    if (!r.has(id)) { let n = null; try { n = typeof urut === 'function' ? urut(id) : null; } catch (e) { n = null; } r.set(id, Number.isInteger(n) && n >= 0 ? n : Infinity); }
+    return r.get(id);
+  };
+  return (x, y) => { const a = no(x.id), b = no(y.id); return a !== b ? (a < b ? -1 : 1) : x.id < y.id ? -1 : x.id > y.id ? 1 : 0; };
+}
+/* ===== OTH-6h10a-end ===== */
+function hfAntrean(cards, today, batas, urut) {   // -> { ulang: jatuh tempo (paling telat dulu), baru: sisa jatah hari ini, jatah, total, buang }
   if (!snDayOk(today)) throw new Error('tanggal tidak sah');
   const b = Number.isInteger(batas) && batas >= 0 && batas <= 50 ? batas : HF.baruPerHari, raw = Array.isArray(cards) ? cards : [];
   const seen = new Set(), U = [];
@@ -521,7 +531,7 @@ function hfAntrean(cards, today, batas) {   // -> { ulang: jatuh tempo (paling t
   const cmp = (x, y) => (x.due < y.due ? -1 : x.due > y.due ? 1 : x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
   const ulang = U.filter(c => c.last !== null && c.due <= today).sort(cmp);
   const sisa = Math.max(0, b - U.filter(c => c.mulai === today).length);
-  const baru = U.filter(c => c.last === null).sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)).slice(0, sisa);
+  const baru = U.filter(c => c.last === null).sort(hfBandingBaru(urut)).slice(0, sisa);   // H10-1
   return { ulang, baru, jatah: sisa, total: U.length, buang: raw.length - U.length };
 }
 window.DL = Object.freeze(Object.assign({}, window.DL, { oth1a: Object.freeze({ grade: HF_GRADE, cfg: HF, baru: hfBaru, bersih: hfBersih, ulas: hfUlas, antrean: hfAntrean, selisih: hfSelisih }) }));
@@ -633,12 +643,12 @@ function hfvBersihkan(cards) {   // kartu rusak dibuang; id kembar: yang pertama
   (Array.isArray(cards) ? cards : []).map(hfBersih).filter(Boolean).forEach(c => { if (!seen.has(c.id)) { seen.add(c.id); U.push(c); } });
   return U;
 }
-function hfvModel(cards, today, isi, batas) {   // MURNI, tidak melempar; -> model antrean atau null bila tanggal tak sah. Urutan dan jatah sama dengan hfAntrean, tetapi kartu TANPA ISI tidak memakan jatah dan tidak ikut antre
+function hfvModel(cards, today, isi, batas, urut) {   // MURNI, tidak melempar; -> model antrean atau null bila tanggal tak sah. Urutan dan jatah sama dengan hfAntrean, tetapi kartu TANPA ISI tidak memakan jatah dan tidak ikut antre
   if (!snDayOk(today)) return null;
   const b = Number.isInteger(batas) && batas >= 0 && batas <= 50 ? batas : HF.baruPerHari, U = hfvBersihkan(cards);
   const ambil = c => { try { return typeof isi === 'function' ? hfvIsi(isi(c.id)) : null; } catch (e) { return null; } };
-  const byDue = (x, y) => (x.due < y.due ? -1 : x.due > y.due ? 1 : x.id < y.id ? -1 : x.id > y.id ? 1 : 0), byId = (x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
-  const tempo = U.filter(c => c.last !== null && c.due <= today).sort(byDue), baruAll = U.filter(c => c.last === null).sort(byId);
+  const byDue = (x, y) => (x.due < y.due ? -1 : x.due > y.due ? 1 : x.id < y.id ? -1 : x.id > y.id ? 1 : 0), byBaru = hfBandingBaru(urut);   // H10-1
+  const tempo = U.filter(c => c.last !== null && c.due <= today).sort(byDue), baruAll = U.filter(c => c.last === null).sort(byBaru);
   const jatah = Math.max(0, b - U.filter(c => c.mulai === today).length);
   const ulang = tempo.filter(c => ambil(c) !== null), baruIsi = baruAll.filter(c => ambil(c) !== null), baru = baruIsi.slice(0, jatah);
   const dep = U.filter(c => c.last !== null && c.due > today && ambil(c) !== null).sort(byDue), d0 = dep.length ? dep[0].due : null;
@@ -695,7 +705,7 @@ function hfvIsiOf(id) { try { return typeof HFV_SRC === 'function' ? HFV_SRC(id)
 function hfvPakaiIsi(fn) { HFV_SRC = typeof fn === 'function' ? fn : null; if (hfvOn()) nwRender('sinaps'); }   // deck mendaftar di sini (OTH-2); selain fungsi = deck dicabut
 function hfvNow() {   // -> { m, st }; m = hfvModel menurut hari HP sekarang, atau null bila belum siap atau tanggal tak sah; TIDAK melempar
   const st = hfsState();
-  let m = null; try { m = st.ready ? hfvModel(HFS.data.kartu, today(), hfvIsiOf) : null; } catch (e) { m = null; }
+  let m = null; try { m = st.ready ? hfvModel(HFS.data.kartu, today(), hfvIsiOf, undefined, hfdUrut) : null; } catch (e) { m = null; }
   return { m, st };
 }
 function hfvKick() {   // ikut menunggu pemuatan catatan (kita yang memulai ATAU pemuatan latar exEnsure yang sedang berjalan); selesai = gambar ulang hanya bila tab Hafalan masih terbuka
@@ -757,11 +767,11 @@ function hfvKapan(n) {   // MURNI: jumlah hari -> "besok" | "dalam N hari" | "da
   const t = hfvIvl(n);
   return t === '' ? '' : t === 'besok' ? 'besok' : 'dalam ' + t;
 }
-function hfvAksi(cards, id, grade, today, isi) {   // MURNI, tidak melempar, tidak mengubah masukan; -> { ok, kode, lama, baru, nilai } beku. kode: ok | tanggal | nilai | bukan_giliran | isi
+function hfvAksi(cards, id, grade, today, isi, urut) {   // MURNI, tidak melempar, tidak mengubah masukan; -> { ok, kode, lama, baru, nilai } beku. kode: ok | tanggal | nilai | bukan_giliran | isi
   const f = kode => Object.freeze({ ok: false, kode, lama: null, baru: null, nilai: '' });
   if (!snDayOk(today)) return f('tanggal');
   const g = HF_GRADE.find(x => x.id === grade); if (!g) return f('nilai');
-  let m = null; try { m = hfvModel(cards, today, isi); } catch (e) { m = null; }
+  let m = null; try { m = hfvModel(cards, today, isi, undefined, urut); } catch (e) { m = null; }
   if (!m || m.mode !== 'ulas' || !m.cur || typeof id !== 'string' || m.cur.id !== id) return f('bukan_giliran');
   let baru; try { baru = hfUlas(m.cur, grade, today); } catch (e) { return f('isi'); }
   return Object.freeze({ ok: true, kode: 'ok', lama: m.cur, baru: Object.freeze(baru), nilai: g.nama });
@@ -806,7 +816,7 @@ QACT.hfGrade = el => {
   const g = el && el.dataset && typeof el.dataset.v === 'string' ? el.dataset.v : '';
   const n = hfvNow(), m = n.m;
   if (!m || m.mode !== 'ulas' || !m.cur || n.st.blocked || !HFVUI.buka || HFVUI.id !== m.cur.id) { hfvDraw(); return; }   // tombol basi atau jawaban belum dibuka: tidak menilai; gambar ulang yang benar, diam
-  const r = hfvAksi(HFS.data.kartu, m.cur.id, g, today(), hfvIsiOf);
+  const r = hfvAksi(HFS.data.kartu, m.cur.id, g, today(), hfvIsiOf, hfdUrut);
   if (!r.ok) {
     if (r.kode === 'bukan_giliran' || r.kode === 'nilai') { hfvDraw(); return; }
     HFVSV.sv = { id: m.cur.id, st: 'gagal', nama: '', ivl: 0, kode: r.kode === 'tanggal' ? 'waktu' : r.kode }; hfvDraw(); hfvFokusKe('[data-fk="hfv-g-' + g + '"]'); return;
@@ -880,6 +890,16 @@ function hfdDeck() {   // deck dari Ibadah, dibangun sekali (malas); data Ibadah
 }
 window.DL = Object.freeze(Object.assign({}, window.DL, { oth2a: Object.freeze({ awal: HFD_AWAL, id: hfdId, did: hfdDid, kartu: hfdKartu, bangun: hfdBangun, isiDari: hfdIsiDari, baru: hfdBaruDari, ringkas: hfdRingkas, deck: hfdDeck }) }));
 /* ===== OTH-2a-end ===== */
+/* ===== OTH-6h10b-begin (28 Nov 2026): H10-1 = sumber urutan kartu baru = posisi kartu di deck "Doa & dzikir" (urutan penyusun IBX_DOA). hfdUrutDari murni; hfdUrut = versi aplikasi (dibangun malas sekali; deck belum siap atau galat = null = urut id, dicoba lagi pada panggilan berikutnya). API beku DL.oth6h10a. Membalik: lihat blok 6h10a. ===== */
+function hfdUrutDari(deck) {   // MURNI, tidak melempar: deck -> fungsi urut(id) -> nomor urut 0.. atau null; id kembar: yang pertama menang
+  const m = new Map();
+  (deck && Array.isArray(deck.kartu) ? deck.kartu : []).forEach((k, i) => { if (k && typeof k.id === 'string' && !m.has(k.id)) m.set(k.id, i); });
+  return id => (typeof id === 'string' && m.has(id) ? m.get(id) : null);
+}
+let hfdUrutC = null;
+function hfdUrut(id) { try { if (!hfdUrutC) hfdUrutC = hfdUrutDari(hfdDeck()); return hfdUrutC(id); } catch (e) { return null; } }
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h10a: Object.freeze({ banding: hfBandingBaru, dari: hfdUrutDari, urut: hfdUrut }) }));
+/* ===== OTH-6h10b-end ===== */
 /* ===== OTH-2b-begin (22 Nov 2026): Sinaps > Hafalan, bagian 2b: deck "Doa & dzikir" dari Ibadah DIDAFTARKAN ke tab Hafalan lewat hfvPakaiIsi (isi kartu `ib.*` sekarang ada; hero tidak lagi menulis "menunggu deck"). Belum ada tombol yang memasukkan kartu ke jadwal (2c), jadi tab tetap kosong sampai itu. Pendaftaran dibungkus try/catch: gagal = tab tanpa deck, bukan layar rusak. Perubahan kode lama (hfvSisi: arah baca per paragraf; kalimat keadaan kosong) bertanda OTH-2b. Membalik: hapus blok ini dan CSS OTH-2b, kembalikan dua titik lama bertanda OTH-2b. ===== */
 try { hfvPakaiIsi(hfdIsiDari(hfdDeck())); } catch (e) { /* abaikan: tab tetap bekerja tanpa deck */ }
 window.DL = Object.freeze(Object.assign({}, window.DL, { oth2b: Object.freeze({ deckAktif: () => typeof HFV_SRC === 'function' }) }));

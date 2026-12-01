@@ -421,10 +421,12 @@ function aiHttpErr(st, data, md) {
   return { ok: false, code: 'http', msg: 'AI mengembalikan kesalahan (' + st + ').' };
 }
 function aiRequest(o, fk) {
-  const mode = fk ? 'key' : aiMode();
-  const h = { 'Content-Type': 'application/json' };
+  const pg = o.page !== undefined ? aiPgHead(o) : null;   // EMAI-1: halaman ber-AI sendiri, tidak pernah memakai kunci atau alamat global
+  const mode = pg ? 'proxy' : fk ? 'key' : aiMode();
+  const h = pg ? pg.h : { 'Content-Type': 'application/json' };
   let url;
-  if (mode === 'proxy') { url = adb.endpoint; if (/^[\w.~+\/=-]{24,200}$/.test(adb.token)) h['Authorization'] = 'Bearer ' + adb.token; h['X-DL-Model'] = o.model || aiFastModel(); }   // proxy menerima badan format Gemini generateContent dan memegang kunci + model sendiri
+  if (pg) url = pg.url;
+  else if (mode === 'proxy') { url = adb.endpoint; if (/^[\w.~+\/=-]{24,200}$/.test(adb.token)) h['Authorization'] = 'Bearer ' + adb.token; h['X-DL-Model'] = o.model || aiFastModel(); }   // proxy menerima badan format Gemini generateContent dan memegang kunci + model sendiri
   else { url = AI_ENDPOINT + encodeURIComponent(o.model || adb.model || AI_MODEL_KEY) + ':generateContent'; h['x-goog-api-key'] = adb.key; }
   const parts = [{ text: String(o.user) }];
   if (o.image) parts.unshift({ inlineData: { mimeType: o.image.type, data: o.image.data } });
@@ -434,7 +436,8 @@ function aiRequest(o, fk) {
   if (o.system) body.systemInstruction = { parts: [{ text: String(o.system) }] };
   if (o.json) body.generationConfig.responseMimeType = 'application/json';
   if (o.web && !o.json) body.tools = [{ google_search: {} }];   // pencarian Google (grounding); tidak dipakai bersama keluaran JSON
-  return { url, mode, init: { method: 'POST', headers: h, body: JSON.stringify(body) } };
+  if (pg) delete body.tools;   // EMAI-1: halaman tidak memakai pencarian web
+  return { url, mode, init: Object.assign({ method: 'POST', headers: h, body: JSON.stringify(body) }, pg ? { redirect: 'error' } : {}) };
 }
 // metadata pencarian Google: sumber (tautan), kueri, dan HTML "Search Suggestions" yang wajib ditampilkan menurut syarat Google
 function aiGround(gm) {
@@ -450,7 +453,8 @@ function aiGround(gm) {
 }
 const AI = {
   run: null,
-  ready() {
+  ready(page) {
+    if (page !== undefined) return aiPgReady(page);   // EMAI-1
     if (!adb.on) return { ok: false, why: 'off', msg: 'Fitur AI sedang mati. Nyalakan di Pengaturan › Preferensi › AI.' };
     const m = aiMode();
     if (m === 'key' && !adb.key) return { ok: false, why: 'nokey', msg: 'Kunci API belum diisi. Isi di Pengaturan › Preferensi › AI.' };
@@ -460,7 +464,8 @@ const AI = {
   cancel() { const r = this.run; this.run = null; if (r) { r.cancelled = true; r.ctl.abort(); } },
   // ask({task, system, user, image?, json?, max?, timeout?}) -> {ok, text, data?} | {ok:false, code, msg}. Tidak pernah melempar error.
   async ask(o) {
-    const rd = this.ready();
+    if (o.page !== undefined) await aiPgLoad();   // EMAI-1
+    const rd = this.ready(o.page);
     if (!rd.ok) return { ok: false, code: rd.why, msg: rd.msg };
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, code: 'offline', msg: 'Sedang offline. AI butuh internet, fitur lain tetap normal.' };
     if (this.run) return { ok: false, code: 'busy', msg: 'Permintaan sebelumnya masih berjalan.' };
@@ -477,7 +482,7 @@ const AI = {
         const r2 = await this.once(Object.assign({}, o, { web: false }), run);
         if (r2.ok) { r2.noWeb = true; r = r2; }
       }
-      if (!r.ok && !run.cancelled && o.single !== true && aiMode() === 'proxy' && adb.fb === 'auto' && adb.key && ['net', 'timeout', 'busy', 'http', 'model'].includes(r.code)) {   // proxy mati: kunci cadangan (terpisah, kuota kecil) bila pemilik mengizinkan
+      if (!r.ok && !run.cancelled && o.single !== true && o.page === undefined && aiMode() === 'proxy' && adb.fb === 'auto' && adb.key && ['net', 'timeout', 'busy', 'http', 'model'].includes(r.code)) {   // proxy mati: kunci cadangan (terpisah, kuota kecil) bila pemilik mengizinkan
         const r3 = await this.once(o, run, true);
         if (r3.ok) { r3.viaKey = true; r = r3; }
       }
@@ -1636,5 +1641,149 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('toggle', ev => { if (ev.target.id === 'aiDet') aiOpen = ev.target.open; }, true);
 window.DL = Object.freeze(Object.assign({}, window.DL, { AI, ctx, check: aiCheck, cfg: () => ({ on: adb.on, scope: adb.scope, chatModel: adb.chatModel, web: adb.web, model: adb.model, proModel: adb.proModel, webEff: aiWebOn(), chatModelName: aiChatModel() }), chat: Object.freeze({ md: aiMd, hist: chatHistory, sys: aiSystem, msgs: () => chatMsgs.map(m => Object.assign({}, m)), busy: () => chatBusy, follow: chatFollow, transcript: chatTranscript }) }));   // untuk pengujian dan batch berikutnya (kunci tidak diekspos); T3d-2-2-4: menggabung window.DL yang sudah ada (blok setTimeout 003/004 bisa jalan lebih dulu bila bagian dimuat terpisah)
+/* ===== EMAI-1-begin (30 Nov 2026): AI PER HALAMAN, uji coba Rencana A1 pada English Mastery. Tiap halaman punya pengaturan, project Google AI Studio, dan Worker SENDIRI; tidak pernah meminjam kunci, token, atau alamat Tanya AI maupun halaman lain. Khusus perangkat: tidak ikut ekspor JSON, impor, atau sinkron. Kunci simpan `dailylog:ai-hal:v1`. Membalik: alat/patch_emai1.py <src> --reverse. ===== */
+const AIPG_KEY = 'dailylog:ai-hal:v1', AIPG_V = 1;
+const AIPG = Object.freeze({ english: Object.freeze({ t: 'English Mastery', berkas: 'worker-english.js' }) });   // daftar halaman ber-AI sendiri; halaman baru = tambah satu baris + Worker-nya
+const AIPG_TOKEN = /^[\w.~+\/=-]{24,200}$/;
+const aiPgHas = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(AIPG, id);
+const aiPgModel = v => { const m = typeof v === 'string' ? v.trim().replace(/^models\//i, '') : ''; return /^[\w.\-]{1,60}$/.test(m) && !/^claude/i.test(m) ? m : ''; };
+const aiPgBlank = () => ({ on: false, endpoint: '', token: '', model: '', u: 0 });
+function aiPgOne(raw) {   // MURNI: isian satu halaman yang dimuat dari simpanan
+  const b = aiPgBlank();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return b;
+  b.on = raw.on === true;
+  b.endpoint = typeof raw.endpoint === 'string' ? raw.endpoint.trim().slice(0, 300) : '';
+  b.token = typeof raw.token === 'string' && AIPG_TOKEN.test(raw.token.trim()) ? raw.token.trim() : '';
+  b.model = aiPgModel(raw.model);
+  b.u = Number.isSafeInteger(raw.u) && raw.u >= 0 ? raw.u : 0;
+  return b;
+}
+function aiPgClean(raw) {   // MURNI: simpanan apa pun -> { v, hal:{ id: isian } }; id yang belum dikenal DIPERTAHANKAN (tidak membuang token halaman buatan versi lain)
+  const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, h = o.hal && typeof o.hal === 'object' && !Array.isArray(o.hal) ? o.hal : {}, hal = {};
+  Object.keys(h).forEach(k => { if (/^[a-z]{2,20}$/.test(k) && !aiPgHas(k)) hal[k] = aiPgOne(h[k]); });
+  Object.keys(AIPG).forEach(k => { hal[k] = aiPgOne(Object.prototype.hasOwnProperty.call(h, k) ? h[k] : null); });
+  return { v: AIPG_V, hal };
+}
+function aiPgUrl(s) {   // MURNI: alamat Worker -> URL bila sah (https, atau http hanya untuk localhost uji), tanpa nama pengguna/sandi/pagar; null bila tidak
+  if (typeof s !== 'string' || !s || s.length > 300 || /\s/.test(s) || !/^https?:\/\//i.test(s)) return null;
+  let u; try { u = new URL(s); } catch (e) { return null; }
+  if (u.username || u.password || u.hash) return null;
+  if (u.protocol === 'https:') return u;
+  return u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1') ? u : null;
+}
+function aiPgCheck(id, hal, glob) {   // MURNI: boleh memanggil? Menolak Worker atau token yang dipakai bersama (aturan pemilik: tiap halaman project dan Worker berbeda)
+  const no = (why, msg) => ({ ok: false, why, msg });
+  if (!aiPgHas(id)) return no('noproxy', 'Halaman ini belum punya pengaturan AI sendiri.');
+  const t = AIPG[id].t, c = aiPgOne(hal && Object.prototype.hasOwnProperty.call(hal, id) ? Object.assign({}, hal[id], { token: '' }) : null);
+  const tok = hal && hal[id] && typeof hal[id].token === 'string' ? hal[id].token : '';
+  if (!c.on) return no('off', 'AI untuk ' + t + ' sedang mati. Nyalakan di Pengaturan › Preferensi › AI per halaman.');
+  const u = aiPgUrl(c.endpoint);
+  if (!u) return no('noproxy', 'Alamat Worker ' + t + ' belum diisi atau tidak sah (harus diawali https://).');
+  if (!aiPgDev(u)) return no('noproxy', 'Alamat Worker ' + t + ' harus berakhiran .workers.dev, tanpa nomor port (domain sendiri belum didukung). Salin alamatnya dari dasbor Cloudflare Workers.');   // EMW-1
+  if (!AIPG_TOKEN.test(tok)) return no('noproxy', 'Token perangkat ' + t + ' belum diisi atau tidak sah (24 sampai 200 karakter, tanpa spasi).');
+  const lain = [{ n: 'Tanya AI', e: glob && glob.endpoint, k: glob && glob.token }].concat(Object.keys(hal).filter(k => k !== id).map(k => ({ n: aiPgHas(k) ? AIPG[k].t : k, e: hal[k] && hal[k].endpoint, k: hal[k] && hal[k].token })));
+  for (let i = 0; i < lain.length; i++) {
+    const x = aiPgUrl(lain[i].e);
+    if (x && x.host === u.host) return no('noproxy', 'Alamat ini sama dengan Worker ' + lain[i].n + '. Tiap halaman wajib memakai Worker sendiri.');
+    if (lain[i].k && lain[i].k === tok) return no('noproxy', 'Token ini sama dengan token ' + lain[i].n + '. Buat token baru untuk Worker halaman ini.');
+  }
+  return { ok: true };
+}
+const aiPgDev = u => u.protocol === 'http:' || (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.workers\.dev$/.test(u.hostname) && u.port === '');   // EMW-1 MURNI: https hanya *.workers.dev (satu label atau lebih di depan) tanpa nomor port; http sudah dibatasi ke localhost oleh aiPgUrl
+const AIPS = { ready: false, p: null, blocked: false, data: aiPgClean(null) };
+function aiPgLoad() {   // muat sekali; toko BARU didaftarkan sesudah berhasil dimuat, jadi flush atau "Hapus semua data" tidak bisa menimpa simpanan dengan isian kosong
+  if (!AIPS.p) AIPS.p = (async () => {
+    if (!booted) await bootP;
+    const lambat = {}, raw = await Promise.race([store.load(AIPG_KEY), new Promise(r => setTimeout(() => r(lambat), 4000))]);
+    if (raw === lambat) { AIPS.p = null; return false; }
+    AIPS.blocked = !!(raw && typeof raw === 'object' && Number(raw.v) > AIPG_V);
+    AIPS.data = aiPgClean(AIPS.blocked ? null : raw); AIPS.ready = true;
+    if (!AIPS.blocked) { dirty.aiHal = false; STORES.aiHal = { key: AIPG_KEY, get: () => AIPS.data }; }
+    return true;
+  })().catch(() => { AIPS.p = null; return false; });
+  return AIPS.p;
+}
+function aiPgReady(id) {
+  if (!AIPS.ready) return { ok: false, why: 'off', msg: 'Pengaturan AI halaman belum termuat. Coba lagi.' };
+  if (AIPS.blocked) return { ok: false, why: 'off', msg: 'Pengaturan AI halaman berasal dari versi aplikasi yang lebih baru, jadi tidak dipakai di sini.' };
+  return aiPgCheck(id, AIPS.data.hal, { endpoint: adb.endpoint, token: adb.token });
+}
+function aiPgHead(o) {   // alamat + header permintaan halaman; HANYA dari isian halaman itu
+  const c = aiPgHas(o.page) ? AIPS.data.hal[o.page] : aiPgBlank(), h = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + c.token, 'X-DL-Group': String(o.page) };
+  const m = aiPgModel(o.model) || c.model; if (m) h['X-DL-Model'] = m;
+  return { url: c.endpoint, h };
+}
+function aiPgSet(id, f, v) {   // satu pintu tulis
+  if (!AIPS.ready || AIPS.blocked || !aiPgHas(id)) return false;
+  const c = AIPS.data.hal[id], s = typeof v === 'string' ? v.trim() : '';
+  if (f === 'on') c.on = v === true;
+  else if (f === 'endpoint') c.endpoint = s.slice(0, 300);
+  else if (f === 'token') c.token = s.slice(0, 200);
+  else if (f === 'model') c.model = aiPgModel(s);
+  else return false;
+  c.u = Math.max(Date.now(), c.u + 1); queueSave('aiHal'); return true;
+}
+let aiPgOpen = false;
+const aiPgWord = id => !AIPS.data.hal[id].on ? 'mati' : aiPgReady(id).ok ? 'siap dites' : 'belum lengkap';
+const aiPgStatus = () => !AIPS.ready ? 'Memuat' : AIPS.blocked ? 'Dari versi lebih baru' : Object.keys(AIPG).map(id => 'English: ' + aiPgWord(id)).join(' · ');
+function aiPgFieldHtml(id) {   // satu halaman; semua isian lewat esc
+  const t = AIPG[id].t, c = AIPS.data.hal[id], rd = aiPgReady(id);
+  const pill = (v, on, x) => '<button class="pill" type="button" data-q="aiPgOn" data-p="' + id + '" data-v="' + v + '" data-fk="aipg-' + id + '-' + v + '" aria-pressed="' + on + '">' + x + '</button>';
+  let h = '<div class="f"><div class="lbl">' + esc(t) + '</div><div class="seg">' + pill('0', !c.on, 'Mati') + pill('1', c.on, 'Nyala') + '</div>';
+  if (c.on) {
+    h += '<label class="inp sm" style="margin-top:12px"><input type="url" inputmode="url" data-aipg="endpoint" data-p="' + id + '" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="https://ominia-' + id + '.akunmu.workers.dev" value="' + esc(c.endpoint) + '" aria-label="Alamat Worker ' + esc(t) + '"></label>' +
+      '<label class="inp sm" style="margin-top:8px"><input type="password" data-aipg="token" data-p="' + id + '" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="Token perangkat Worker ini" value="' + esc(c.token) + '" aria-label="Token perangkat ' + esc(t) + '"></label>' +
+      '<label class="inp sm" style="margin-top:8px"><input data-aipg="model" data-p="' + id + '" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" placeholder="Model (kosong = bawaan Worker)" value="' + esc(c.model) + '" aria-label="Model ' + esc(t) + '"></label>' +
+      '<p class="note" role="status" data-aipg-st="' + id + '">' + esc(rd.ok ? 'Isian lengkap. Tekan Tes sambungan untuk memastikan Worker menjawab.' : rd.msg) + '</p>' +
+      '<div class="quick"><button class="btn sm" type="button" data-q="aiPgTest" data-p="' + id + '">Tes sambungan</button>' + (c.token ? '<button class="btn sm ghost" type="button" data-q="aiPgClear" data-p="' + id + '">Hapus token</button>' : '') + '</div>' +
+      '<p class="note">Pakai berkas ' + esc(AIPG[id].berkas) + ' (panduan PANDUAN-WORKER-ENGLISH.md). Satu project Google AI Studio dan satu Worker khusus halaman ini. Alamat harus berakhiran .workers.dev. Kunci Gemini hanya ada di Worker.</p>';
+  }
+  return h + '</div>';
+}
+function renderAiPgBox() {
+  const base = $('#aiBox'); if (!base) return; let box = $('#aiPgBox');
+  if (!box) { box = document.createElement('div'); box.id = 'aiPgBox'; base.after(box); }
+  const ae = document.activeElement; if (ae && ae.tagName === 'INPUT' && box.contains(ae)) return;   // jangan mengganggu saat mengetik
+  const fk = ae && ae.dataset && box.contains(ae) ? ae.dataset.fk : null;
+  box.innerHTML = '<details class="ph" id="aiPgDet"' + (aiPgOpen ? ' open' : '') + '><summary><span>AI per halaman</span><small>' + esc(aiPgStatus()) + '</small><i class="chev"></i></summary><div class="body">' +
+    '<p class="note" style="margin-top:0">Terpisah dari Pengaturan AI di atas: tiap halaman memakai Worker dan token sendiri, tanpa kunci cadangan.</p>' +
+    (!AIPS.ready ? '<p class="note">Memuat pengaturan…</p>' : AIPS.blocked ? '<p class="note">Pengaturan ini dari versi aplikasi yang lebih baru, jadi tidak ditampilkan dan tidak diubah.</p>' : Object.keys(AIPG).map(aiPgFieldHtml).join('')) +
+    '<p class="note">Tersimpan hanya di perangkat ini; tidak ikut ekspor JSON dan tidak terhapus oleh Hapus semua data. Pada kuota gratis Gemini API, Google dapat memakai isi permintaan untuk mengembangkan produknya.</p></div></details>';
+  if (fk) { const el = box.querySelector('[data-fk="' + fk + '"]'); if (el) el.focus({ preventScroll: true }); }
+  if (!AIPS.ready) aiPgLoad().then(ok => { if (ok) renderAiPgBox(); });
+}
+function aiPgOpenSettings() {
+  closeSheet(); aiPgOpen = true; showView('data'); if (typeof QACT.stTab === 'function') QACT.stTab({ dataset: { v: 'pf' } });
+  aiPgLoad().then(() => { renderAiPgBox(); setTimeout(() => { const d = $('#aiPgDet'); if (d) d.scrollIntoView({ block: 'start' }); }, 60); });
+}
+async function aiPgRun(o, done, again) {   // seperti aiRun, tetapi galat menunjuk ke pengaturan halaman
+  const gagal = r => openSheet({ title: 'AI belum bisa dipakai', note: r.msg + '\n\nTeks yang sudah kamu ketik tidak terpengaruh.', pre: true,
+    actions: [['off', 'noproxy', 'auth', 'model'].includes(r.code) ? { label: 'Buka pengaturan AI', primary: true, fn: aiPgOpenSettings } : (again ? { label: 'Coba lagi', primary: true, fn: again } : null), closeBtn].filter(Boolean) });
+  await aiPgLoad();
+  const rd = aiPgReady(o.page); if (!rd.ok) { gagal({ code: rd.why, msg: rd.msg }); return; }
+  openSheet({ title: '✦ AI sedang menyusun…', note: 'Biasanya 5 sampai 20 detik. Tekan Batal kapan saja.', actions: [{ label: 'Batal', fn: () => { AI.cancel(); closeSheet(); } }], onClose: () => AI.cancel() });
+  const r = await AI.ask(o);
+  if (r.code === 'cancelled') return;
+  if (!r.ok) { gagal(r); return; }
+  done(r);
+}
+QACT.aiPgOn = el => { if (aiPgSet(el.dataset.p, 'on', el.dataset.v === '1')) renderAiPgBox(); };
+QACT.aiPgClear = el => { if (aiPgSet(el.dataset.p, 'token', '')) { renderAiPgBox(); toast('Token halaman dihapus dari perangkat ini'); } };
+QACT.aiPgTest = el => {
+  const id = el.dataset.p;
+  aiPgRun({ page: id, task: 'test', system: 'Reply with exactly one word: ready.', user: 'connection test', max: 20, timeout: 30000 }, r => {
+    openSheet({ title: 'Tersambung', note: 'Worker ' + AIPG[id].t + ' membalas: ' + aiTxt(r.text, 60) + '\n\nTidak ada data log yang dikirim pada tes ini.', pre: true, actions: [closeBtn] });
+  }, () => QACT.aiPgTest(el));
+};
+document.addEventListener('input', ev => {
+  const d = ev.target.dataset; if (!d || !d.aipg) return;
+  if (!aiPgSet(d.p, d.aipg, ev.target.value)) return;
+  const st = $('#aiPgDet small'); if (st) st.textContent = aiPgStatus();
+  const p = $('[data-aipg-st="' + d.p + '"]'); if (p) { const rd = aiPgReady(d.p); p.textContent = rd.ok ? 'Isian lengkap. Tekan Tes sambungan untuk memastikan Worker menjawab.' : rd.msg; }
+});
+document.addEventListener('toggle', ev => { if (ev.target.id === 'aiPgDet') aiPgOpen = ev.target.open; }, true);
+{ const baseAiPgBox = renderAiBox; renderAiBox = function () { const r = baseAiPgBox.apply(this, arguments); renderAiPgBox(); return r; }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { emai1: Object.freeze({ key: AIPG_KEY, clean: aiPgClean, url: aiPgUrl, check: aiPgCheck, load: aiPgLoad, set: aiPgSet, ready: aiPgReady, status: aiPgStatus, open: aiPgOpenSettings, run: aiPgRun }) }));   // token tidak diekspos
+/* ===== EMAI-1-end ===== */
 
 

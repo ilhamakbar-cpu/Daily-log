@@ -232,6 +232,1719 @@ function hfrRtHasil(nilai, r) {   // MURNI: hasil hfnRentang -> kalimat toast; g
 const hfnRentang = (n, teks, nilai, now) => hfnJalan(h => hfhTerapTeks(h, n, teks, nilai), now);   // -> { ok, ubah, jumlah, data, ayat } | { ok:false, kode, detail? } (kode hfhParse/hfhTerap + belum_siap, versi_baru, waktu)
 window.DL = Object.freeze(Object.assign({}, window.DL, { oth5c2d2c2c1: Object.freeze({ batas: HFRR, ringkas: hfrRtRingkas, pesan: hfrRtPesan, rencana: hfrRtRencana, keadaan: hfrRtKeadaan, konfirm: hfrRtKonfirm, hasil: hfrRtHasil, tulis: hfnRentang }) }));
 /* ===== OTH-5c2d2c2c1-end ===== */
+/* ===== OTH-5c2d2c2c2a-begin (25 Nov 2026): Sinaps > Hafalan, bagian 5c-2d-2c-2c-2a: TAMPILAN isian rentang ayat + tombol "Tandai" dan "Lepas" di judul surah Ruang hafal, tepat DI BAWAH dua tombol massal. BELUM MENULIS: ketukan hanya membaca isian lewat `hfrRtRencana` (lari kering, 2c-2c-1) lalu menampilkan galat per bagian atau rencana ("Rencana: 3 ayat (1–3) akan ditandai hafal. Belum disimpan (tahap uji)."); tidak memanggil `hfnRentang`, tidak membuka lembar konfirmasi, tidak menyimpan apa pun (penulisan + lembar konfirmasi = 2c-2c-2b). Tombol mati (`aria-disabled`) bila catatan belum siap atau versi baru (`hfrRtKeadaan`); mengetuk tombol mati = toast alasan. Isian TIDAK hilang saat kartu digambar ulang (disimpan di `HFRI`), direset saat surah diganti atau ditutup; ketikan menghapus pesan lama; rencana yang tampil dihitung ulang bila data hafal berubah (ketukan Hafal, Tandai semua, Kosongkan) lewat `hfrHfApply`. Enter di isian TIDAK memicu apa pun (hindari tanda tak sengaja). Membalik: hapus blok ini dan blok CSS-nya. ===== */
+const HFRI = { n: 0, teks: '', pesan: '', mode: '', nilai: null };   // satu isian (hanya satu kartu surah); mode '' | err | info
+function hfrRiReset() { HFRI.n = HFR.n; HFRI.teks = ''; HFRI.pesan = ''; HFRI.mode = ''; HFRI.nilai = null; }
+function hfrRiSelaras() { if (HFRI.n !== HFR.n) hfrRiReset(); }   // ganti surah = isian kosong
+function hfrRiPesan(nilai, r) {   // MURNI: rencana (hfrRtRencana) -> { pesan, mode } ; galat = err, rencana atau tidak ada yang berubah = info; bukan rencana = { '', '' }
+  if (!r || typeof r !== 'object' || (nilai !== true && nilai !== false)) return Object.freeze({ pesan: '', mode: '' });
+  if (r.ok !== true) return Object.freeze({ pesan: String(r.pesan || hfrRtPesan(r.kode, r.detail)), mode: 'err' });
+  if (!r.ubah) return Object.freeze({ pesan: hfrRtHasil(nilai, r), mode: 'info' });
+  return Object.freeze({ pesan: nilai ? 'Rencana: ' + r.jumlah + ' ayat (' + r.ringkas + ') akan ditandai hafal. Belum disimpan (tahap uji).' : 'Rencana: ' + r.jumlah + ' tanda hafal (ayat ' + r.ringkas + ') akan dilepas. Belum disimpan (tahap uji).', mode: 'info' });
+}
+function hfrRiHtml(n, teks, pesan, mode, siap, blok) {   // MURNI: isian + dua tombol + tempat pesan; surah tak sah = ''
+  const i = hfzInfo(n); if (!i) return '';
+  const k = hfrRtKeadaan(siap, blok), salah = mode === 'err' && !!pesan, m = k.mati ? ' mati' : '', d = k.mati ? ' aria-disabled="true"' : '';
+  const t = (q, lb, fk) => '<button class="btn sm' + m + '" type="button" data-q="' + q + '" data-fk="' + fk + '"' + d + '>' + lb + '</button>';
+  return '<div class="hfr-rt" id="hfrRt" role="group" aria-labelledby="hfrRtL">' +
+    '<label class="hfr-rt-l" id="hfrRtL" for="hfrRtIn">Rentang ayat <span>(1–' + i.total + ')</span></label>' +
+    '<input id="hfrRtIn" class="hfr-rt-in" type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Contoh: 1-5, 7, 9-11" data-fk="hfr-rt-in" aria-describedby="hfrRtE" aria-invalid="' + (salah ? 'true' : 'false') + '" value="' + esc(teks) + '">' +
+    '<div class="hfr-rt-b">' + t('hfrRtTandai', 'Tandai', 'hfr-rt-tandai') + t('hfrRtLepas', 'Lepas', 'hfr-rt-lepas') + '</div>' +
+    '<p class="hfr-rt-e" id="hfrRtE" aria-live="polite"' + (pesan && mode ? ' data-m="' + (mode === 'err' ? 'err' : 'info') + '"' : '') + '>' + esc(pesan) + '</p></div>';
+}
+function hfrRiKini() { hfrRiSelaras(); return HFR.n ? hfrRiHtml(HFR.n, HFRI.teks, HFRI.pesan, HFRI.mode, HFN.ready, HFN.blocked) : ''; }
+{ const b = hfrHtml; hfrHtml = function () {   // isian tepat sesudah dua tombol massal di judul surah (hanya saat ayat tampil)
+  const x = b.apply(this, arguments); if (!(HFR.n && HFR.st === 'ok' && HFR.s)) return x;
+  const h = hfrRiKini(); if (!h) return x;
+  return x.replace(/(<div class="hfr-mb"[^>]*>[\s\S]*?<\/div>)/, (m, a) => a + h);
+}; }
+function hfrRiHitung(nilai) {   // hitung rencana dari isian + data sekarang (tanpa menulis) dan simpan pesannya
+  const r = hfrRtRencana(HFN.ready ? HFN.data.hafal : null, HFR.n, HFRI.teks, nilai), x = hfrRiPesan(nilai, r);
+  HFRI.pesan = x.pesan; HFRI.mode = x.mode; HFRI.nilai = x.mode ? nilai : null;
+}
+function hfrRiTulis() {   // pasang pesan dan aria-invalid ke elemen yang ada (isian tidak disentuh)
+  const e = $('#hfrRtE'), i = $('#hfrRtIn'); if (!e) return;
+  if (e.textContent !== HFRI.pesan) e.textContent = HFRI.pesan;
+  if (HFRI.pesan && HFRI.mode) e.setAttribute('data-m', HFRI.mode === 'err' ? 'err' : 'info'); else e.removeAttribute('data-m');
+  if (i) i.setAttribute('aria-invalid', HFRI.mode === 'err' && HFRI.pesan ? 'true' : 'false');
+}
+function hfrRiApply() {   // perbarui di tempat: keadaan tombol + rencana yang basi; elemen isian dan fokus tidak berubah
+  const r = $('#hfrRt'); if (!r || !HFR.n) return; hfrRiSelaras();
+  const k = hfrRtKeadaan(HFN.ready, HFN.blocked);
+  r.querySelectorAll('[data-q="hfrRtTandai"],[data-q="hfrRtLepas"]').forEach(x => { x.classList.toggle('mati', k.mati); if (k.mati) x.setAttribute('aria-disabled', 'true'); else x.removeAttribute('aria-disabled'); });
+  if (HFRI.mode === 'info' && HFRI.nilai !== null && !k.mati) hfrRiHitung(HFRI.nilai);   // data hafal berubah sesudah rencana tampil: hitung ulang
+  hfrRiTulis();
+}
+{ const b = hfrHfApply; hfrHfApply = function () { const v = b.apply(this, arguments); hfrRiApply(); return v; }; }
+function hfrRiTap(nilai) {   // Tandai (true) atau Lepas (false): baca isian, hitung rencana, tampilkan; TIDAK menulis
+  if (!hfvOn() || HFR.st !== 'ok' || !HFR.s || !HFR.n) return;
+  hfrRiSelaras();
+  const k = hfrRtKeadaan(HFN.ready, HFN.blocked);
+  if (k.mati) { toast(hfrRtPesan(k.kode)); if (k.kode === 'belum_siap') hfnLoad().then(hfrHfApply); return; }
+  const i = $('#hfrRtIn'); if (i) HFRI.teks = String(i.value).slice(0, HFRT.maxPanjang + 1);
+  hfrRiHitung(nilai); hfrRiTulis();
+}
+QACT.hfrRtTandai = () => hfrRiTap(true);
+QACT.hfrRtLepas = () => hfrRiTap(false);
+document.addEventListener('input', ev => {   // ketikan: simpan teks, hapus pesan lama (isian dan fokus tidak disentuh)
+  const el = ev.target; if (!el || el.id !== 'hfrRtIn' || !HFR.n) return;
+  hfrRiSelaras(); HFRI.teks = String(el.value).slice(0, HFRT.maxPanjang + 1);
+  if (HFRI.pesan) { HFRI.pesan = ''; HFRI.mode = ''; HFRI.nilai = null; hfrRiTulis(); }
+});
+{ const b = hfrDraw; hfrDraw = function () {   // kartu digambar ulang: fokus (lewat data-fk) dan posisi kursor isian dipertahankan
+  const ae = document.activeElement, cs = ae && ae.id === 'hfrRtIn' ? { a: ae.selectionStart, b: ae.selectionEnd } : null;
+  const v = b.apply(this, arguments);
+  if (cs) { const i = $('#hfrRtIn'); if (i && document.activeElement === i) { try { i.setSelectionRange(cs.a, cs.b); } catch (e) { /* abaikan */ } } }
+  return v;
+}; }
+{ const b = QACT.hfrBuka; QACT.hfrBuka = function () { hfrRiReset(); return b.apply(this, arguments); }; }   // surah dibuka (juga surah yang sama): isian kosong
+{ const b = QACT.hfrTutup; QACT.hfrTutup = function () { hfrRiReset(); return b.apply(this, arguments); }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth5c2d2c2c2a: Object.freeze({ html: hfrRiHtml, pesan: hfrRiPesan, kini: hfrRiKini, apply: hfrRiApply, hitung: hfrRiHitung, tap: hfrRiTap, reset: hfrRiReset }) }));
+/* ===== OTH-5c2d2c2c2a-end ===== */
+/* ===== OTH-5c2d2c2c2b-begin (25 Nov 2026): Sinaps > Hafalan, bagian 5c-2d-2c-2c-2b: MENULIS. Tombol "Tandai" dan "Lepas" (2a) kini benar-benar menulis lewat `hfnRentang` (satu-satunya pintu tulis rentang, antrean simpan yang ada; tidak ada penyimpanan baru). Alur ketukan: baca isian -> `hfrRtRencana` (lari kering) -> galat atau "tidak ada yang berubah" tampil di bawah isian (tidak menulis) | tepat 1 ayat berubah = langsung tulis | 2 ayat atau lebih = lembar konfirmasi (`openSheet`, kalimat dari `hfrRtKonfirm`) lalu tulis. Sesudah berhasil: toast dari hasil tulis NYATA (`hfrRtHasil`), isian dikosongkan, ayat + progres + tombol massal ikut lewat `hfrHfApply`. Hasil tulis dibaca ulang: surah harus masih sama, rencana dihitung ulang oleh `hfnRentang` pada data sekarang. Ketukan ganda saat menulis diabaikan (`HFRW.sibuk`). Teks sementara \"Rencana ... Belum disimpan (tahap uji)\" dibuang: bila ada ayat yang akan berubah pesan inline kosong (keputusan ada di tombol/lembar). Membalik: hapus blok ini. ===== */
+const HFRW = { sibuk: false };   // true selama satu penulisan berjalan
+{ const b = hfrRiPesan; hfrRiPesan = function (nilai, r) {   // ada ayat yang akan berubah = tidak ada pesan inline (tidak ada lagi teks "tahap uji")
+  if (r && typeof r === 'object' && r.ok === true && r.ubah && (nilai === true || nilai === false)) return Object.freeze({ pesan: '', mode: '' });
+  return b.apply(this, arguments);
+}; }
+function hfrRtKosongkan() {   // isian dan pesannya dikosongkan (sesudah penulisan berhasil)
+  HFRI.teks = ''; HFRI.pesan = ''; HFRI.mode = ''; HFRI.nilai = null;
+  const i = $('#hfrRtIn'); if (i) i.value = ''; hfrRiTulis();
+}
+function hfrRtJalan(nilai, teks, n, lembar) {   // tulis rentang; dipanggil langsung (1 ayat) atau dari lembar konfirmasi; surah harus masih sama
+  if (lembar) closeSheet();
+  if (HFRW.sibuk || HFR.n !== n || HFR.st !== 'ok') return Promise.resolve();
+  HFRW.sibuk = true;
+  return hfnRentang(n, teks, nilai).then(r => {
+    HFRW.sibuk = false;
+    toast(hfrRtHasil(nilai, r));
+    if (r && r.ok === true && r.ubah === true && HFR.n === n) hfrRtKosongkan();
+    hfrHfApply();
+  }, () => { HFRW.sibuk = false; toast(hfrHfPesan('')); hfrHfApply(); });
+}
+function hfrRtTap(nilai) {   // Tandai (true) atau Lepas (false)
+  if (!hfvOn() || HFR.st !== 'ok' || !HFR.s || !HFR.n || HFRW.sibuk) return;
+  hfrRiSelaras();
+  const k = hfrRtKeadaan(HFN.ready, HFN.blocked);
+  if (k.mati) { toast(hfrRtPesan(k.kode)); if (k.kode === 'belum_siap') hfnLoad().then(hfrHfApply); return; }
+  const i = $('#hfrRtIn'); if (i) HFRI.teks = String(i.value).slice(0, HFRT.maxPanjang + 1);
+  const n = HFR.n, teks = HFRI.teks, r = hfrRtRencana(HFN.data.hafal, n, teks, nilai);
+  hfrRiHitung(nilai); hfrRiTulis();   // galat atau "tidak ada yang berubah" tampil; ada perubahan = pesan kosong
+  if (!r.ok || !r.ubah) return;
+  if (!r.konfirm) { hfrRtJalan(nilai, teks, n, false); return; }
+  const kf = hfrRtKonfirm(nilai, HFR.s.latin || HFR.s.nama || '', r); if (!kf) return;
+  openSheet({ title: kf.title, note: kf.note, actions: [closeBtn, { label: kf.label, primary: !kf.danger, danger: kf.danger, fn: () => hfrRtJalan(nilai, teks, n, true) }] });
+}
+QACT.hfrRtTandai = () => hfrRtTap(true);
+QACT.hfrRtLepas = () => hfrRtTap(false);
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth5c2d2c2c2b: Object.freeze({ pesan: hfrRiPesan, tap: hfrRtTap, jalan: hfrRtJalan, kosongkan: hfrRtKosongkan, st: () => ({ sibuk: HFRW.sibuk }) }) }));
+/* ===== OTH-5c2d2c2c2b-end ===== */
+/* ===== OTH-6h1-begin (25 Nov 2026): Sinaps > Hafalan, Ruang hafal, H1: BISMILLAH sebagai baris tersendiri di awal surah (keputusan terbuka 5a (b), bawaan: ya). Pembaca Ibadah (`qrGet`) membuang Bismillah dari ayat 1, jadi sebelum ini tidak tampil. Aturan sama dengan pembaca Ibadah: tampil di semua surah KECUALI Al-Fatihah (n=1, Bismillah = ayat 1) dan At-Taubah (n=9, tanpa Bismillah). Baris ini BUKAN ayat: tanpa nomor, tanpa tombol hafal, tidak masuk progres, tidak ikut mode tutup, tidak ikut audio berurutan. Tidak menulis ke penyimpanan. Membalik: hapus blok ini. ===== */
+const HFR_BSM_LAT = 'Bismill\u0101hir-ra\u1e25m\u0101nir-ra\u1e25\u012bm', HFR_BSM_ID = 'Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.';
+function hfrBsmAda(n) { return Number.isInteger(n) && n >= 1 && n <= 114 && n !== 1 && n !== 9; }   // MURNI
+function hfrBsmHtml(n) {   // MURNI: baris Bismillah, atau '' bila surah tidak memakainya
+  if (!hfrBsmAda(n)) return '';
+  return '<div class="hfr-bsm" role="group" aria-label="Bismillah"><p class="hfr-arab" lang="ar" dir="rtl">' + esc(QR_BSM_TXT) + '</p><p class="hfr-lat">' + esc(HFR_BSM_LAT) + '</p><p class="hfr-id">' + esc(HFR_BSM_ID) + '</p></div>';
+}
+{ const b = hfrHtml; hfrHtml = function () {   // sisip tepat sebelum daftar ayat (sesudah bilah kontrol), hanya saat ayat sudah dimuat
+  const x = b.apply(this, arguments);
+  if (!(HFR.n && HFR.st === 'ok' && HFR.s)) return x;
+  const k = x.indexOf('<ol class="hfr-ay">'), s = hfrBsmHtml(HFR.n);
+  return k >= 0 && s ? x.slice(0, k) + s + x.slice(k) : x;
+}; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h1: Object.freeze({ hfrBsmAda, hfrBsmHtml }) }));
+/* ===== OTH-6h1-end ===== */
+/* ===== OTH-6h2a-begin (25 Nov 2026): Sinaps > Hafalan, Ruang hafal, H2a = 5d RANTAI AYAT, LOGIKA MURNI (TANPA tampilan, TANPA tombol, TANPA penyimpanan; tampilan menyusul di H2b). KEPUTUSAN ARTI (bawaan, dicatat sebelum kode): \"rantai\" = urutan ayat hafal BERURUTAN (n, n+1, n+2, ...) di SATU surah, dihitung dari penanda hafal yang sudah ada (`hfhBersih`); rantai TIDAK menyambung antar surah (ayat terakhir surah n dan ayat 1 surah n+1 bukan satu rantai). \"Celah\" = ayat belum hafal yang memisahkan atau mengapit rantai. Semua fungsi menerima data mentah apa pun (dibersihkan `hfhBersih`), tidak melempar, tidak mengubah masukan, mengembalikan objek beku; nomor surah tak sah -> [] atau null. ===== */
+function hfcRun(a) {   // MURNI: larik ayat naik tanpa ganda -> larik { dari, ke, panjang } beku (rantai beruntun)
+  const out = []; let i = 0;
+  while (i < a.length) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(Object.freeze({ dari: a[i], ke: a[j], panjang: j - i + 1 })); i = j + 1; }
+  return Object.freeze(out);
+}
+function hfcRantai(data, n) { const k = hfzNo(n); return k ? hfcRun(hfhBersih(data)[String(k)] || []) : Object.freeze([]); }   // MURNI: semua rantai surah n, urut naik; tak sah atau kosong = []
+function hfcPilih(r) { let b = null; r.forEach(x => { if (!b || x.panjang > b.panjang) b = x; }); return b; }   // MURNI: rantai terpanjang; sama panjang = yang paling awal; kosong = null
+function hfcTerpanjang(data, n) { return hfcPilih(hfcRantai(data, n)); }   // MURNI
+function hfcCelah(data, n) {   // MURNI: semua ayat BELUM hafal surah n sebagai rentang { dari, ke, panjang }, urut naik; surah tanpa tanda = satu celah 1..total; tak sah = []
+  const k = hfzNo(n); if (!k) return Object.freeze([]);
+  const t = QR_SURAH[k - 1][2], s = new Set(hfhBersih(data)[String(k)] || []), out = []; let i = 1;
+  while (i <= t) { if (s.has(i)) { i++; continue; } let j = i; while (j + 1 <= t && !s.has(j + 1)) j++; out.push(Object.freeze({ dari: i, ke: j, panjang: j - i + 1 })); i = j + 1; }
+  return Object.freeze(out);
+}
+function hfcRingkas(data, n) {   // MURNI: ringkasan rantai surah n -> { n, total, hafal, jumlahRantai, terpanjang, jumlahCelah, dariAwal, penuh, belumPertama } beku; dariAwal = rantai pertama mulai di ayat 1; belumPertama = nomor ayat belum hafal yang paling awal (0 bila penuh); n tak sah = null
+  const k = hfzNo(n); if (!k) return null;
+  const t = QR_SURAH[k - 1][2], r = hfcRantai(data, k), c = hfcCelah(data, k), h = r.reduce((x, y) => x + y.panjang, 0);
+  return Object.freeze({ n: k, total: t, hafal: h, jumlahRantai: r.length, terpanjang: hfcPilih(r), jumlahCelah: c.length, dariAwal: r.length > 0 && r[0].dari === 1, penuh: h === t, belumPertama: c.length ? c[0].dari : 0 });
+}
+function hfcGlobal(data) {   // MURNI: seluruh data -> { surahMulai, jumlahRantai, terpanjang: { n, dari, ke, panjang } | null } beku; sama panjang = surah lebih kecil, lalu ayat lebih awal
+  const d = hfhBersih(data); let b = null, rantai = 0, mulai = 0;
+  for (let k = 1; k <= 114; k++) {
+    const r = hfcRun(d[String(k)] || []); if (!r.length) continue; mulai++; rantai += r.length;
+    r.forEach(x => { if (!b || x.panjang > b.panjang) b = Object.freeze({ n: k, dari: x.dari, ke: x.ke, panjang: x.panjang }); });
+  }
+  return Object.freeze({ surahMulai: mulai, jumlahRantai: rantai, terpanjang: b });
+}
+function hfcTeks(r) { return r && Number.isInteger(r.dari) && Number.isInteger(r.ke) ? (r.dari === r.ke ? String(r.dari) : r.dari + '\u2013' + r.ke) : ''; }   // MURNI: rantai atau celah -> \"3\" atau \"1\u20135\" (tanda sama dengan `hfhRentang`); tak sah = \"\"
+function hfcLabel(rs) {   // MURNI: ringkasan (dari hfcRingkas) -> kalimat untuk tampilan (H2b); null atau tak lengkap = \"\"
+  if (!rs || typeof rs !== 'object' || !Number.isInteger(rs.hafal) || !Number.isInteger(rs.total) || rs.total < 1) return '';
+  if (rs.hafal <= 0) return 'Belum ada rantai';
+  if (rs.hafal >= rs.total) return 'Satu rantai penuh: ' + rs.total + ' ayat';
+  const p = rs.terpanjang, t = hfcTeks(p); if (!p || !Number.isInteger(p.panjang) || !t || !Number.isInteger(rs.jumlahRantai)) return '';
+  return 'Rantai terpanjang ' + p.panjang + ' ayat (' + t + ')' + (rs.jumlahRantai > 1 ? ' \u00b7 ' + rs.jumlahRantai + ' rantai' : '');
+}
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h2a: Object.freeze({ run: hfcRun, rantai: hfcRantai, terpanjang: hfcTerpanjang, celah: hfcCelah, ringkas: hfcRingkas, global: hfcGlobal, teks: hfcTeks, label: hfcLabel }) }));
+/* ===== OTH-6h2a-end ===== */
+/* ===== OTH-6h2b-begin (25 Nov 2026): Sinaps > Hafalan, Ruang hafal, H2b = TAMPILAN rantai ayat (5d): SATU baris teks di judul surah, tepat sesudah teks "Hafal: ..." (urutan: arti, progres, Hafal, RANTAI, dua tombol massal, isian rentang). Teks dari `hfcLabel` (H2a): "Rantai terpanjang 5 ayat (1\u20135) \u00b7 2 rantai". HANYA BACA: tanpa tombol, tanpa penyimpanan, tanpa skrip baru. KEPUTUSAN (bawaan, bisa dibalik dengan mengubah HFC_MIN jadi 1): baris TAMPIL hanya bila ada >= 2 rantai (HFC_MIN = 2), karena dengan satu rantai teks "Hafal: 1\u20135" di atasnya sudah memberi tahu hal yang sama (baris kembar = sampah); surah kosong, penuh (progres sudah "Hafal semua N ayat"), belum siap memuat, dan catatan versi lebih baru = tanpa baris. Hidup: diperbarui di tempat lewat pembungkus `hfrHfApply` yang sama dengan progres/Hafal/tombol massal (ketukan Hafal, Tandai/Lepas rentang, muat selesai). Tanpa role=status (pembaca layar tidak membacakan dua kali bersama progres). H2b-2a (25 Nov 2026): baris diletakkan sesudah tombol "Selengkapnya" (#hfrRgK) bila ada, supaya tombol tetap menempel pada teks Hafal yang dipotongnya (sebelumnya baris terselip di antara teks dan tombol; ditemukan dari tangkapan layar surah 2). R1 (25 Nov 2026, evaluasi diri H2b-3): baris JUGA tidak tampil bila rantai terpanjang cuma 1 ayat (HFC_PJ = 2; syarat >= 2 rantai TETAP, supaya satu rantai tidak mengulang teks Hafal); sebelumnya surah dengan ayat-ayat tersebar memuat kalimat "terpanjang 1 ayat" yang tidak berarti. R2+R3 (25 Nov 2026, evaluasi diri H2b-3): kalimat menjadi \"Berurutan terpanjang: N ayat (a\u2013b)\" tanpa jumlah rantai (hfcLabel H2a TIDAK diubah, hanya tidak dipakai di sini); bagian sesudah \": \" dibungkus span nowrap. Membalik: hapus blok ini dan CSS OTH-6h2b. ===== */
+const HFC_MIN = 2, HFC_PJ = 2;   // R1: HFC_PJ = rantai terpanjang minimal 2 ayat (kalimat "terpanjang 1 ayat" tidak berarti)
+function hfcKalimat(rs) {   // R2: "Berurutan terpanjang: 5 ayat (1\u20135)" (tanpa jumlah rantai; jumlah rantai terbaca dari koma di teks Hafal); data tak lengkap = ""
+  const p = rs && rs.terpanjang, t = hfcTeks(p); return p && Number.isInteger(p.panjang) && t ? 'Berurutan terpanjang: ' + p.panjang + ' ayat (' + t + ')' : '';
+}
+function hfcIsi(teks) { const s = String(teks), i = s.indexOf(': '); return i < 0 ? esc(s) : esc(s.slice(0, i + 2)) + '<span class="hfr-nw">' + esc(s.slice(i + 2)) + '</span>'; }   // R3: sesudah ": " satu span nowrap (angka, "ayat", rentang tidak terpecah)
+function hfcBaris(data, n, siap, blok) {   // MURNI: data hafal + surah + keadaan catatan -> teks baris rantai atau "" (belum siap, versi baru, kurang dari HFC_MIN rantai, surah tak sah); tidak melempar
+  if (!siap || blok) return '';
+  const rs = hfcRingkas(data, n); if (!rs || rs.jumlahRantai < HFC_MIN || !rs.terpanjang || rs.terpanjang.panjang < HFC_PJ) return '';
+  return hfcKalimat(rs);
+}
+function hfcHtml(teks) { return teks ? '<p class="hfr-rn" id="hfrRn">' + hfcIsi(teks) + '</p>' : ''; }   // MURNI: teks kosong = ''
+function hfcKini() { return HFR.n ? hfcBaris(HFN.ready ? HFN.data.hafal : null, HFR.n, HFN.ready, HFN.blocked) : ''; }
+{ const b = hfrHtml; hfrHtml = function () {   // tepat sesudah teks "Hafal: ..." (atau sesudah baris progres bila teks itu tak ada), hanya saat ayat sudah tampil
+  const x = b.apply(this, arguments); if (!(HFR.n && HFR.st === 'ok' && HFR.s)) return x;
+  const h = hfcHtml(hfcKini()); if (!h) return x;
+  const y = x.replace(/(<p class="hfr-rg"[^>]*>[\s\S]*?<\/p>(?:\s*<button class="hfr-rgk"[^>]*>[\s\S]*?<\/button>)?)/, (m, a) => a + h);
+  return y !== x ? y : x.replace(/(<div class="hfr-prog"[^>]*>[\s\S]*?<\/div>)/, (m, a) => a + h);
+}; }
+function hfcApply() {   // perbarui di tempat (elemen sama bila ada); tanpa surah terbuka = diam
+  if (!HFR.n) return; const r = $('#hfrRn'), t = hfcKini();
+  if (!t) { if (r) r.remove(); return; }
+  if (r) { if (r.textContent !== t) r.innerHTML = hfcIsi(t); return; }
+  const a = $('#hfrRgK') || $('#hfrRg') || $('#hfrProg'); if (a) a.insertAdjacentHTML('afterend', hfcHtml(t));
+}
+{ const b = hfrHfApply; hfrHfApply = function () { const v = b.apply(this, arguments); hfcApply(); return v; }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h2b: Object.freeze({ min: HFC_MIN, baris: hfcBaris, html: hfcHtml, kini: hfcKini, apply: hfcApply }) }));
+/* ===== OTH-6h2b-end ===== */
+/* ===== OTH-6h3-begin (25 Nov 2026): Sinaps > Hafalan, Ruang hafal, H3 = LATIHAN SAMBUNG AYAT (fitur kecil, satu serah). TAFSIRAN SAYA (spesifikasi di catatan hanya \"latihan sambung ayat\"; mohon dikoreksi): soal = ayat A yang tampil, ayat A+1 disembunyikan sampai diketuk; hanya dari PASANGAN yang A dan A+1 sama-sama sudah ditandai hafal (surah tanpa pasangan = tombol tidak tampil); penilaian sendiri (Lupa / Lancar); skor hanya di MEMORI selama lembar terbuka (TIDAK menyimpan apa pun, tidak mengubah tanda hafal); soal acak, tidak mengulang ayat yang sama berturut-turut bila ada pasangan lain. Satu tombol \"Latihan sambung ayat\" di judul surah, tepat sesudah isian rentang; hidup lewat `hfrHfApply` (muncul/hilang bersama tanda hafal). Lembar memakai `openSheet` yang ada. Fungsi murni menerima angka acak sebagai masukan (bisa diuji). Membalik: hapus blok ini dan CSS OTH-6h3. ===== */
+function smbPasang(data, n) {   // MURNI: data hafal + surah -> daftar ayat A (naik) yang A dan A+1 sama-sama hafal; data/surah tak sah = []
+  const i = hfzInfo(n); if (!i) return Object.freeze([]);
+  const h = hfhBersih(data)[String(i.n)] || [], s = new Set(h);
+  return Object.freeze(h.filter(a => a < i.total && s.has(a + 1)));
+}
+function smbPilih(pasang, acak, hindari) {   // MURNI: daftar pasangan + angka acak [0,1) (di luar/NaN dijepit) + ayat terakhir -> ayat A; tidak mengulang `hindari` bila ada pilihan lain; kosong = 0
+  if (!Array.isArray(pasang) || !pasang.length) return 0;
+  const r = Number.isFinite(acak) ? Math.min(Math.max(acak, 0), 0.999999) : 0; let k = Math.floor(r * pasang.length);
+  if (pasang.length > 1 && pasang[k] === hindari) k = (k + 1) % pasang.length;
+  return pasang[k];
+}
+function smbSoal(ay, a) {   // MURNI: daftar ayat surah (hfrAyat: {a, ar, ...}) + A -> { dari, ke } atau null bila salah satu ayat/teks Arabnya tak ada
+  const f = v => Array.isArray(ay) ? ay.find(y => y && Number(y.a) === v) : null, d = f(a), k = f(a + 1);
+  return d && k && d.ar && k.ar ? { dari: d, ke: k } : null;
+}
+function smbTampil(data, n, siap, blok) { return !!siap && !blok && smbPasang(data, n).length > 0; }   // MURNI: tombol tampil?
+function smbHtml(tampil) { return tampil ? '<div class="hfr-sm" id="hfrSm"><button class="btn sm" type="button" data-q="smbBuka" data-fk="hfr-smb">Latihan sambung ayat</button></div>' : ''; }   // MURNI
+function smbKini() { return HFR.n ? smbHtml(smbTampil(HFN.ready ? HFN.data.hafal : null, HFR.n, HFN.ready, HFN.blocked)) : ''; }
+{ const b = hfrHtml; hfrHtml = function () {   // sesudah isian rentang (#hfrRt), hanya saat ayat sudah tampil
+  const x = b.apply(this, arguments); if (!(HFR.n && HFR.st === 'ok' && HFR.s)) return x;
+  const h = smbKini(); if (!h) return x;
+  return x.replace(/(<p class="hfr-rt-e" id="hfrRtE"[^>]*>[\s\S]*?<\/p><\/div>)/, (m, a) => a + h);
+}; }
+function smbApply() {   // perbarui di tempat: muncul/hilang bersama tanda hafal; tanpa surah terbuka = diam
+  if (!HFR.n) return; const r = $('#hfrSm'), h = smbKini();
+  if (!h) { if (r) r.remove(); return; }
+  if (r) return;
+  const a = $('#hfrRt') || $('#hfrMb') || $('#hfrProg'); if (a) a.insertAdjacentHTML('afterend', h);
+}
+{ const b = hfrHfApply; hfrHfApply = function () { const v = b.apply(this, arguments); smbApply(); return v; }; }
+const SMB = { n: 0, a: 0, lancar: 0, lupa: 0 };   // sesi di MEMORI saja
+function smbSkor() { return SMB.lancar + SMB.lupa ? 'Lancar ' + SMB.lancar + ' \u00b7 Lupa ' + SMB.lupa : ''; }
+/* ===== OTH-6h8c-begin (28 Nov 2026): H8-R3 = Latin saat Arab tertutup di lembar Latihan sambung ayat (keputusan terbuka (b) H3: \"bawaan ya\"). TAFSIRAN SAYA: Arab tertutup = mode Ruang hafal \"Tutup Arab\" atau \"Tutup semua\"; di mode itu lembar menampilkan tulisan Latin ayat A (dan A+1 sesudah Lihat) sebagai pengganti Arab; mode Baca = Arab seperti H3. Bila salah satu dari dua ayat tidak punya Latin berisi, lembar memakai Arab untuk soal itu (tidak pernah kosong, tidak campur). Tanpa penyimpanan baru. Latin di lembar polos (tanpa warna H8a/H8b). */
+function smbLat(mode, s) {   // MURNI: mode tampilan ayat + soal {dari, ke} -> true bila lembar harus memakai Latin (Arab tertutup DAN kedua ayat punya Latin berisi)
+  const ada = v => !!v && typeof v.lat === 'string' && v.lat.trim() !== '';
+  return (mode === 'arab' || mode === 'semua') && !!s && ada(s.dari) && ada(s.ke);
+}
+function smbAyHtml(x, lat) { return '<div class="smb-ay"><span class="hfr-nn" aria-label="Ayat ' + esc(x.a) + '">' + esc(x.a) + '</span>' + (lat ? '<p class="hfr-lat smb-lat">' + esc(x.lat) + '</p>' : '<p class="hfr-arab" lang="ar" dir="rtl">' + esc(x.ar) + '</p>') + '</div>'; }
+/* ===== OTH-6h8c-end ===== */
+/* ===== OTH-6h8e-begin (28 Nov 2026): H8-R3c = lembar Latihan sambung ayat kembali ke ATAS saat SOAL BARU. Sebab (H8-R3b): openSheet memakai ulang panel `#sheet .panel` yang sama, jadi gulir soal lama terbawa ke soal berikutnya; pada ayat panjang awal ayat A dan judul terpotong di atas layar. Hanya soal baru (jawab=false, termasuk pembukaan pertama); tahap Lihat (jawab=true) TIDAK diubah. openSheet bersama TIDAK disentuh (di luar tab Hafalan). Tanpa penyimpanan, tanpa CSS. Membalik: hapus blok ini, satu baris di smbLembar, dan satu baris API. */
+function smbAtas() { const p = document.querySelector('#sheet .panel'); if (p) p.scrollTop = 0; return !!p; }
+/* ===== OTH-6h8e-end ===== */
+function smbLembar(jawab) {   // jawab=false: ayat A tampil, A+1 disembunyikan; true: keduanya tampil + Lupa/Lancar
+  const s = HFR.n === SMB.n && HFR.s ? smbSoal(HFR.s.ay, SMB.a) : null; if (!s) { closeSheet(); return; }
+  const ke = Number(s.ke.a), skor = smbSkor(), nm = HFR.s.latin || HFR.s.nama || '';
+  const lat = smbLat(HFT.m, s);
+  openSheet({ title: 'Sambung ayat' + (nm ? ' \u00b7 ' + nm : ''), note: jawab ? (skor || 'Sudah lancar?') : 'Sambung ke ayat ' + ke + ' dari ingatan, lalu ketuk Lihat.',
+    extra: '<span class="smb-mk" hidden></span>' + smbAyHtml(s.dari, lat) + (jawab ? smbAyHtml(s.ke, lat) : '<p class="smb-t">Ayat ' + ke + ' belum dilihat' + (skor ? ' \u00b7 ' + skor : '') + '</p>'),
+    onClose: () => { const k = smbSkor(); if (k) toast(k); },
+    actions: jawab ? [{ label: 'Selesai', fn: closeSheet }, { label: 'Lupa', fn: () => smbNilai(false) }, { label: 'Lancar', primary: true, fn: () => smbNilai(true) }]
+                   : [closeBtn, { label: 'Lihat ayat ' + ke, primary: true, fn: () => smbLembar(true) }] });
+  if (!jawab) smbAtas();
+}
+function smbNilai(ok) { if (ok) SMB.lancar++; else SMB.lupa++; SMB.a = smbPilih(smbPasang(HFN.data.hafal, SMB.n), Math.random(), SMB.a); if (!SMB.a) { closeSheet(); return; } smbLembar(false); }
+function smbBuka() {
+  if (!hfvOn() || HFR.st !== 'ok' || !HFR.s || !HFR.n || !HFN.ready || HFN.blocked) return;
+  const p = smbPasang(HFN.data.hafal, HFR.n); if (!p.length) return;
+  SMB.n = HFR.n; SMB.lancar = 0; SMB.lupa = 0; SMB.a = smbPilih(p, Math.random(), 0); smbLembar(false);
+}
+QACT.smbBuka = () => smbBuka();
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h3: Object.freeze({ pasang: smbPasang, pilih: smbPilih, soal: smbSoal, tampil: smbTampil, html: smbHtml, kini: smbKini, apply: smbApply }) }));
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h8c: Object.freeze({ lat: smbLat, ay: smbAyHtml }) }));
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h8e: Object.freeze({ atas: smbAtas }) }));
+/* ===== OTH-6h3-end ===== */
+/* ===== OTH-6h4a-begin (25 Nov 2026): Sinaps > Hafalan, Ruang hafal, H4-1 = ULANGAN POLA HARIAN, LOGIKA MURNI (TANPA penyimpanan, TANPA tampilan, TANPA tombol; penyimpanan = H4-2, tampilan = H4-3). TAFSIRAN SAYA (catatan OTH-5a hanya berbunyi \"ayat baru + ulang kemarin + ulang pekan lalu\"; mohon dikoreksi): butuh CATATAN TANGGAL kapan ayat ditandai hafal, bentuk `{ \"YYYY-MM-DD\": { \"<surah>\":[ayat...] } }` (tiap hari memakai bentuk data hafal yang sama sehingga memakai ulang `hfhBersih` / `hfhTerap`); \"kemarin\" = ayat yang dicatat TANGGAL-1 dan MASIH hafal; \"pekan lalu\" = ayat yang dicatat TANGGAL-7 dan masih hafal; \"ayat baru\" = ayat sesudah ujung rantai dari surah yang paling banyak disetor pada hari terakhir yang tercatat (<= tanggal); catatan dibatasi 90 tanggal terbaru (bukan menurut umur, supaya jam perangkat yang salah tidak menghapus semuanya). Tanggal = teks YYYY-MM-DD (kalender lokal dihitung pemanggil; di sini hanya hitungan hari murni, tanpa zona waktu). Semua fungsi menerima masukan apa pun, tidak melempar, tidak mengubah masukan, mengembalikan objek beku. Membalik: hapus blok ini. ===== */
+const HFT_MAKS = 90;
+function hftTgl(s) {   // MURNI: teks YYYY-MM-DD tanggal kalender nyata tahun 2000..2100 -> teks itu; selain itu ''
+  if (typeof s !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(s)) return '';
+  const y = Number(s.slice(0, 4)), m = Number(s.slice(5, 7)), d = Number(s.slice(8, 10));
+  if (y < 2000 || y > 2100) return '';
+  const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? s : '';
+}
+function hftGeser(s, hari) {   // MURNI: tanggal + sejumlah hari (bilangan bulat, boleh negatif, |hari| <= 4000) -> tanggal baru yang sah, selain itu ''
+  const k = hftTgl(s); if (!k || !Number.isInteger(hari) || Math.abs(hari) > 4000) return '';
+  const t = new Date(Date.UTC(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, Number(k.slice(8, 10)) + hari));
+  return hftTgl(String(t.getUTCFullYear()).padStart(4, '0') + '-' + String(t.getUTCMonth() + 1).padStart(2, '0') + '-' + String(t.getUTCDate()).padStart(2, '0'));
+}
+function hftBersih(raw) {   // MURNI: masukan apa pun -> catatan BERSIH beku { tanggal: dataHafalBersih }; tanggal tak sah dan hari kosong dibuang; kunci tanggal naik; paling banyak HFT_MAKS tanggal terbaru
+  const o = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, ks = [];
+  Object.keys(o).forEach(k => { if (hftTgl(k) === k) { const b = hfhBersih(o[k]); if (Object.keys(b).length) ks.push(k); } });
+  ks.sort(); const out = {}; ks.slice(Math.max(0, ks.length - HFT_MAKS)).forEach(k => { out[k] = hfhBersih(o[k]); });
+  return Object.freeze(out);
+}
+function hftCatat(log, tgl, n, ayat) {   // MURNI: catat ayat (larik) surah n pada tanggal -> { ok:true, ubah, jumlah, data } atau { ok:false, kode: tanggal_tak_sah | surah_tak_sah | kosong | ayat_tak_sah | nilai_tak_sah }; gabung (union) dengan catatan hari itu; ubah=false bila semua ayat sudah tercatat hari itu; satu ayat tak sah = seluruh daftar ditolak
+  const k = hftTgl(tgl), d = hftBersih(log);
+  if (!k) return Object.freeze({ ok: false, kode: 'tanggal_tak_sah' });
+  const r = hfhTerap(d[k] || {}, n, ayat, true);
+  if (!r.ok) return Object.freeze({ ok: false, kode: r.kode });
+  if (!r.ubah) return Object.freeze({ ok: true, ubah: false, jumlah: 0, data: d });
+  const baru = Object.assign({}, d); baru[k] = r.data;
+  return Object.freeze({ ok: true, ubah: true, jumlah: r.jumlah, data: hftBersih(baru) });
+}
+function hftPola(hafal, log, tgl) {   // MURNI: data hafal + catatan + tanggal -> { tgl, baru:{n,a}|null, selesai:nomorSurah|0, hariIni, kemarin, pekan, kosong } beku, atau null bila tanggal tak sah; hariIni/kemarin/pekan = larik [{ n, ayat, teks }] naik menurut surah, hanya ayat yang MASIH hafal
+  const k = hftTgl(tgl); if (!k) return null;
+  const h = hfhBersih(hafal), d = hftBersih(log);
+  const ambil = tg => {
+    const x = d[tg], out = []; if (!x) return Object.freeze(out);
+    Object.keys(x).sort((a, b) => Number(a) - Number(b)).forEach(s => {
+      const n = Number(s), a = x[s].filter(v => hfhAda(h, n, v));
+      if (a.length) { const dd = {}; dd[s] = a; out.push(Object.freeze({ n, ayat: Object.freeze(a), teks: hfhRentang(dd, n) })); }
+    });
+    return Object.freeze(out);
+  };
+  let baru = null, selesai = 0;
+  const hari = Object.keys(d).filter(x => x <= k).sort().reverse();
+  for (let i = 0; i < hari.length; i++) {
+    const L = ambil(hari[i]); if (!L.length) continue;
+    let b = L[0]; for (let j = 1; j < L.length; j++) if (L[j].ayat.length > b.ayat.length) b = L[j];
+    const inf = hfzInfo(b.n); if (!inf) break;
+    let a = b.ayat[b.ayat.length - 1]; while (hfhAda(h, b.n, a + 1)) a++;
+    if (a < inf.total) baru = Object.freeze({ n: b.n, a: a + 1 }); else selesai = b.n;
+    break;
+  }
+  const hariIni = ambil(k), kemarin = ambil(hftGeser(k, -1)), pekan = ambil(hftGeser(k, -7));
+  return Object.freeze({ tgl: k, baru, selesai, hariIni, kemarin, pekan, kosong: !baru && !kemarin.length && !pekan.length });
+}
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h4a: Object.freeze({ tgl: hftTgl, geser: hftGeser, bersih: hftBersih, catat: hftCatat, pola: hftPola, maks: HFT_MAKS }) }));
+/* ===== OTH-6h4a-end ===== */
+/* ===== OTH-6h4b-begin (25 Nov 2026): Sinaps > Hafalan, Ruang hafal, H4-2a = TEMPAT SIMPAN CATATAN TANGGAL `dailylog:hafalan-tgl:v1` + PENCATATAN OTOMATIS saat ayat ditandai hafal (pola OTH-5c2b: antrean simpan yang ada, waktu habis saat memuat = BELUM siap, `versi_baru` = tidak menimpa). Bentuk: { v, tgl:{ \"YYYY-MM-DD\": { \"<surah>\":[ayat...] } }, u } (isi `tgl` = keluaran `hftBersih` H4-1). Pencatatan memakai pembungkus `hfnJalan` (satu-satunya pintu tulis tanda hafal): bila tulisan itu benar-benar menambah ayat, ayat BARU (sesudah dikurangi yang sudah hafal sebelumnya) dicatat pada tanggal lokal hari itu (`ymd`). Melepas tanda TIDAK menghapus catatan (ulangan menyaring yang masih hafal). Kegagalan mencatat TIDAK pernah mengubah hasil tulisan tanda hafal (tanda tetap tersimpan, hanya tanggalnya hilang). Ikut \"Hapus semua data\". BELUM ikut cadangan JSON/sinkron (H4-2b), BELUM ada tampilan (H4-3). Ayat yang sudah hafal sebelum blok ini TIDAK punya tanggal (tidak ada tanggal tebakan). Membalik: hapus blok ini (kunci simpanan yang sudah terbentuk tidak dibaca siapa pun). ===== */
+const HTS_KEY = 'dailylog:hafalan-tgl:v1', HTS_V = 1, HTS_WAIT = 4000;
+function htsClean(raw) {   // MURNI: masukan apa pun -> { data:{v,tgl,u}, buang, catatan } beku; buang = jumlah ayat yang tidak ikut (tanggal/surah/ayat tak sah, ganda, lewat batas 90 tanggal); tidak melempar, tidak mengubah masukan
+  const o = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : null, catatan = [];
+  if (raw !== null && raw !== undefined && !o) catatan.push('bukan_objek');
+  if (o && typeof o.v === 'number' && o.v > HTS_V) catatan.push('versi_baru');
+  const m = o && o.tgl !== null && typeof o.tgl === 'object' && !Array.isArray(o.tgl) ? o.tgl : null, bersih = hftBersih(m);
+  let mentah = 0, sisa = 0;
+  if (m) Object.keys(m).forEach(t => { const h = m[t]; if (h !== null && typeof h === 'object' && !Array.isArray(h)) Object.keys(h).forEach(k => { mentah += Array.isArray(h[k]) ? h[k].length : 1; }); else mentah += 1; });
+  Object.keys(bersih).forEach(t => Object.keys(bersih[t]).forEach(k => { sisa += bersih[t][k].length; }));
+  const u = o && typeof o.u === 'number' && isFinite(o.u) && o.u >= 0 && o.u <= HFN_UMAX ? o.u : 0;
+  return Object.freeze({ data: Object.freeze({ v: HTS_V, tgl: bersih, u }), buang: Math.max(0, mentah - sisa), catatan: Object.freeze(catatan) });
+}
+const HTS = { ready: false, loading: false, p: null, gen: 0, blocked: false, catatan: [], data: htsClean(null).data };
+STORES.hafalanTgl = { key: HTS_KEY, get: () => HTS.data }; dirty.hafalanTgl = false;   // khusus perangkat sampai H4-2b (ekspor/impor)
+function htsLoad0() {
+  const g = HTS.gen; HTS.loading = true;
+  const lama = new Promise(r => setTimeout(() => r(undefined), HTS_WAIT));
+  return Promise.race([store.load(HTS_KEY), lama]).then(raw => {
+    if (g !== HTS.gen) return;
+    if (raw === undefined) { HTS.p = null; return; }   // waktu habis: BELUM siap (bukan dianggap kosong, supaya data tersimpan tidak tertimpa)
+    const r = htsClean(raw); HTS.data = r.data; HTS.catatan = r.catatan.slice(); HTS.blocked = r.catatan.indexOf('versi_baru') >= 0; HTS.ready = true;
+  }).catch(() => { if (g === HTS.gen) HTS.p = null; }).then(() => { if (g === HTS.gen) HTS.loading = false; });
+}
+function htsLoad() { if (!HTS.p) HTS.p = htsLoad0(); return HTS.p; }
+async function htsCatat(n, ayat, now) {   // -> hasil hftCatat { ok, ubah, jumlah, data } atau { ok:false, kode: belum_siap | versi_baru | waktu | kode hftCatat }; menulis HANYA bila ada ayat baru pada tanggal itu
+  await htsLoad();
+  const fail = kode => Object.freeze({ ok: false, kode });
+  if (!HTS.ready) return fail('belum_siap');
+  if (HTS.blocked) return fail('versi_baru');
+  const w = now === undefined ? Date.now() : now;
+  if (!(Number.isSafeInteger(w) && w >= 0 && w <= HFN_UMAX)) return fail('waktu');
+  const r = hftCatat(HTS.data.tgl, ymd(new Date(w)), n, ayat); if (!r.ok || !r.ubah) return r;
+  HTS.data = Object.freeze({ v: HTS_V, tgl: r.data, u: Math.max(w, HTS.data.u + 1) }); dirty.hafalanTgl = true; queueSave('hafalanTgl');
+  return r;
+}
+function htsBaru(sebelum, sesudah) {   // MURNI: dua data hafal -> { "<surah>":[ayat yang ADA di sesudah dan TIDAK di sebelum] } (hanya surah yang bertambah); masukan apa pun, tidak melempar
+  const a = hfhBersih(sebelum), b = hfhBersih(sesudah), out = {};
+  Object.keys(b).forEach(k => { const s = new Set(a[k] || []), n = b[k].filter(v => !s.has(v)); if (n.length) out[k] = Object.freeze(n); });
+  return Object.freeze(out);
+}
+{ const dasar = hfnJalan; hfnJalan = async function (fn, now) {   // catat tanggal HANYA bila tulisan tanda hafal benar-benar menambah ayat
+  await hfnLoad(); const sebelum = HFN.ready ? HFN.data.hafal : null;
+  const r = await dasar.apply(this, arguments);
+  if (r && r.ok && r.ubah && sebelum) {
+    try { const b = htsBaru(sebelum, HFN.data.hafal), ks = Object.keys(b); for (let i = 0; i < ks.length; i++) await htsCatat(Number(ks[i]), b[ks[i]], now); } catch (e) { /* tanggal hilang, tanda hafal tetap tersimpan */ }
+  }
+  return r;
+}; }
+async function htsPola(now) {   // -> hftPola untuk tanggal lokal `now` (ms); belum siap atau diblok = null
+  await Promise.all([hfnLoad(), htsLoad()]);
+  if (!HFN.ready || !HTS.ready || HTS.blocked) return null;
+  const w = now === undefined ? Date.now() : now; if (!(Number.isSafeInteger(w) && w >= 0 && w <= HFN_UMAX)) return null;
+  return hftPola(HFN.data.hafal, HTS.data.tgl, ymd(new Date(w)));
+}
+function htsState() { return Object.freeze({ ready: HTS.ready, loading: HTS.loading, blocked: HTS.blocked, dirty: dirty.hafalanTgl, catatan: HTS.catatan.slice(), hari: Object.keys(HTS.data.tgl).length, u: HTS.data.u }); }
+function htsWipe() { HTS.gen++; HTS.data = htsClean(null).data; HTS.blocked = false; HTS.catatan = []; HTS.ready = true; HTS.loading = false; HTS.p = Promise.resolve(); }   // dipanggil "Hapus semua data": sesudahnya flush menulis data kosong
+{ const baseHtsWipe = odWipe; odWipe = function () { htsWipe(); return baseHtsWipe.apply(this, arguments); }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h4b: Object.freeze({ key: HTS_KEY, clean: htsClean, baru: htsBaru, load: htsLoad, get: () => HTS.data, catat: htsCatat, pola: htsPola, state: htsState }) }));
+/* ===== OTH-6h4b-end ===== */
+/* ===== OTH-6h4c-begin (25 Nov 2026): Sinaps > Hafalan, Ruang hafal, H4-2b = catatan TANGGAL hafal (H4-2a, `dailylog:hafalan-tgl:v1`) IKUT cadangan JSON dan impor (`extra.hafalanTgl`) dan jalur SINKRON yang sama (pola OTH-5c2c). htsSnap = salinan murni untuk cadangan (null bila tidak ada tanggal; kunci tanggal naik); htsMergeIn = gabung MURNI = UNION ayat per surah per tanggal, lalu batas 90 tanggal terbaru (komutatif, asosiatif, idempoten: hasil SAMA di kedua arah dan untuk urutan impor apa pun); catatan lokal TIDAK dibuang kecuali tanggal paling lama yang melewati batas 90 (sama dengan pencatatan biasa); `u` = yang terbesar dari dua sisi. Catatan lokal dari versi lebih baru (`HTS.blocked`) tidak diekspor dan tidak ditimpa. exMergeTgl dipanggil exMerge (apply=false hanya menghitung). Toko baru ikut `exReady`/`exEnsure` (impor menunggu sampai catatan tanggal selesai dimuat supaya tidak ditimpa pemuatan). Membalik: hapus blok ini dan perubahan di app/001 (lihat patch_oth6h4c.py). ===== */
+function htsSnap(data) {   // MURNI: data apa pun -> salinan bersih beku { v, tgl, u } atau null bila tidak ada tanggal
+  const d = htsClean(data).data;
+  if (!Object.keys(d.tgl).length) return null;
+  return Object.freeze({ v: HTS_V, tgl: d.tgl, u: d.u });
+}
+function htsMergeIn(cur, raw) {   // MURNI: -> { data, add, same, hari, tak, baru } beku; add = pasangan (tanggal, ayat) BARU di sini; same = yang sudah ada di sini; hari = jumlah tanggal yang bertambah ayatnya; tak = isian file dibuang karena tidak sah; baru = file dari versi lebih baru (isian sah tetap dibaca); u = terbesar dari dua sisi
+  const c = htsClean(cur).data, inc = htsClean(raw), gab = {};
+  let same = 0;
+  const tambah = (t, h, cek) => { const g = gab[t] || (gab[t] = {}); Object.keys(h).forEach(k => { const s = new Set(g[k] || []); h[k].forEach(v => { if (cek && c.tgl[t] && (c.tgl[t][k] || []).indexOf(v) >= 0) same++; s.add(v); }); g[k] = [...s].sort((x, y) => x - y); }); };
+  Object.keys(c.tgl).forEach(t => tambah(t, c.tgl[t], false));
+  Object.keys(inc.data.tgl).forEach(t => tambah(t, inc.data.tgl[t], true));
+  const tgl = hftBersih(gab); let add = 0, hari = 0;
+  Object.keys(tgl).forEach(t => { let n = 0; Object.keys(tgl[t]).forEach(k => { const a = c.tgl[t] && c.tgl[t][k] ? c.tgl[t][k] : []; tgl[t][k].forEach(v => { if (a.indexOf(v) < 0) n++; }); }); if (n) { add += n; hari++; } });
+  return Object.freeze({ data: Object.freeze({ v: HTS_V, tgl, u: Math.max(c.u, inc.data.u) }), add, same, hari, tak: inc.buang, baru: inc.catatan.indexOf('versi_baru') >= 0 });
+}
+function htsSnapOut() { return HTS.blocked ? null : htsSnap(HTS.data); }   // catatan lokal dari versi lebih baru: tidak diekspor
+function exMergeTgl(src, r, apply) {   // dipanggil exMerge
+  r.exAdded = r.exAdded || 0; r.exSame = r.exSame || 0;
+  if (!src || typeof src !== 'object' || !src.hafalanTgl) return;
+  if (HTS.blocked) { r.htgBlok = 1; return; }   // catatan lokal dari versi lebih baru: tidak ditimpa
+  const m = htsMergeIn(HTS.data, src.hafalanTgl);
+  r.htgAdd = (r.htgAdd || 0) + m.add; r.htgHari = (r.htgHari || 0) + m.hari; r.htgTak = (r.htgTak || 0) + m.tak;
+  if (m.add) r.exAdded += m.add; else r.exSame++;
+  if (apply && (m.add || m.data.u !== HTS.data.u)) { HTS.data = m.data; dirty.hafalanTgl = true; queueSave('hafalanTgl'); }   // u selalu ikut maju supaya dua perangkat konvergen walau isi sama
+}
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h4c: Object.freeze({ snap: htsSnap, mergeIn: htsMergeIn, snapOut: htsSnapOut, exMerge: exMergeTgl }) }));
+/* ===== OTH-6h4c-end ===== */
+/* ===== OTH-6h4d-begin (25 Nov 2026): Sinaps > Hafalan, Ruang hafal, H4-3 = TAMPILAN kartu "Ulangan hari ini" (pola harian, H4-1 logika + H4-2 simpanan). Kartu SENDIRI (`#hfwBody`) tepat DI ATAS kartu Ruang hafal, isi dari `hftPola` (data hafal + catatan tanggal + tanggal lokal hari ini): "Lanjut hafal" (ayat baru, atau surah yang sudah tamat), "Ulang kemarin", "Ulang pekan lalu", dan satu baris kecil "Disetor hari ini". Tiap baris surah = tombol yang membuka surah itu di Ruang hafal (memakai `hfrBuka` yang ada, tanpa jalur baru). TANPA menulis ke penyimpanan, TANPA skrip baru, tanpa penyimpanan baru. KEPUTUSAN (bawaan, bisa dibalik): (1) kartu TIDAK tampil bila catatan belum siap, atau tanda hafal / catatan tanggal berasal dari versi lebih baru (sama dengan H2b); (2) bila belum ada apa pun, kartu tampil dengan satu kalimat petunjuk (supaya fitur bisa ditemukan; tanpa itu pemilik tidak melihat perubahan apa pun sampai ada ayat bertanggal); (3) paling banyak HFW_MAKS = 5 baris surah per kelompok, sisanya "dan N surah lain"; (4) kartu diperbarui saat kartu Ruang hafal digambar (buka/tutup surah, muat selesai), bukan tiap ketukan Hafal, dan tidak berganti sendiri saat tengah malam lewat. Membalik: hapus blok ini dan CSS OTH-6h4d. ===== */
+const HFW_MAKS = 5;
+function hfwBar(x, sub) {   // MURNI: { n } + teks kecil -> <li> tombol surah, atau '' bila nomor surah tak sah; semua teks lewat esc()
+  const i = hfzInfo(x && x.n); if (!i) return '';
+  return '<li><button class="hfr-row" type="button" data-q="hfrBuka" data-n="' + i.n + '"><span class="hfr-no">' + i.n + '</span><span class="hfr-nm"><b>' + esc(i.latin) + '</b><i>' + esc(sub) + '</i></span><span class="hfr-ar" lang="ar" dir="rtl">' + esc(i.arab) + '</span></button></li>';
+}
+function hfwSisa(daftar) { const s = daftar.length - HFW_MAKS; return s > 0 ? '<p class="nw-fine">dan ' + s + ' surah lain</p>' : ''; }
+function hfwDaftar(judul, daftar) {   // MURNI: judul + larik [{ n, ayat, teks }] -> judul + daftar (paling banyak HFW_MAKS) + "dan N surah lain"; larik kosong atau tak sah = ''
+  if (!Array.isArray(daftar) || !daftar.length) return '';
+  const li = daftar.slice(0, HFW_MAKS).map(x => hfwBar(x, x && x.teks ? 'Ayat ' + x.teks : '')).join(''); if (!li) return '';
+  return '<h4 class="hfw-k">' + esc(judul) + '</h4><ul class="hfw-l">' + li + '</ul>' + hfwSisa(daftar);
+}
+function hfwHariIni(daftar) {   // MURNI: larik hari ini -> satu baris kecil "Disetor hari ini: Al-Mulk 7\u20138; An-Nas 1" atau ''
+  if (!Array.isArray(daftar) || !daftar.length) return '';
+  const t = daftar.slice(0, HFW_MAKS).map(x => { const i = hfzInfo(x && x.n); return i ? i.latin + (x.teks ? ' ' + x.teks : '') : ''; }).filter(Boolean); if (!t.length) return '';
+  const s = daftar.length - HFW_MAKS;
+  return '<p class="nw-fine">Disetor hari ini: ' + esc(t.join('; ')) + (s > 0 ? ' dan ' + s + ' surah lain' : '') + '</p>';
+}
+function hfwHtml(p) {   // MURNI: keluaran hftPola (atau apa pun) -> teks kartu; bukan pola sah = ''
+  if (!p || typeof p !== 'object' || !hftTgl(p.tgl)) return '';
+  let x = '';
+  const bi = p.baru ? hfzInfo(p.baru.n) : null, si = !bi && p.selesai ? hfzInfo(p.selesai) : null;
+  if (bi) x += '<h4 class="hfw-k">Lanjut hafal</h4><ul class="hfw-l">' + hfwBar(p.baru, 'Lanjut dari ayat ' + p.baru.a) + '</ul>';
+  else if (si) x += '<h4 class="hfw-k">Lanjut hafal</h4><p class="hfw-t">' + esc(si.latin) + ' sudah hafal semua. Pilih surah berikutnya di bawah.</p>';
+  x += hfwDaftar('Ulang kemarin', p.kemarin) + hfwDaftar('Ulang pekan lalu', p.pekan) + hfwHariIni(p.hariIni);
+  if (!x) x = '<p class="nw-p">Belum ada ayat untuk diulang. Ayat yang ditandai hafal mulai sekarang muncul di sini besok dan pekan depan.</p><p class="nw-fine">Ayat yang sudah ditandai sebelumnya belum punya tanggal.</p>';
+  return '<section class="nw-card hfv-card hfw-card" id="hfwBody" aria-label="Ulangan hari ini"><div class="nw-hd"><h3>Ulangan hari ini</h3></div>' + x + '</section>';
+}
+function hfwPola(now) {   // pola untuk tanggal lokal `now` (ms; bawaan sekarang) dari data yang sudah dimuat; belum siap atau versi lebih baru = null
+  if (!HFN.ready || !HTS.ready || HFN.blocked || HTS.blocked) return null;
+  return hftPola(HFN.data.hafal, HTS.data.tgl, ymd(new Date(now === undefined ? Date.now() : now)));
+}
+const HFW = { sig: '', muat: false };   // sig = teks kartu yang terakhir dipasang (tanpa ini kartu digambar ulang tanpa perubahan)
+function hfwApply() {   // pasang/perbarui/buang kartu di tempat; hanya di tab Hafalan dan bila kartu Ruang hafal ada; tidak melempar
+  try {
+    if (!hfvOn()) return;
+    const o = $('#hfwBody'), r = $('#hfrBody'); if (!r) return;
+    const h = hfwHtml(hfwPola());
+    if (!h) { if (o) o.remove(); HFW.sig = ''; return; }
+    if (o && HFW.sig === h) return;
+    HFW.sig = h; if (o) o.outerHTML = h; else r.insertAdjacentHTML('beforebegin', h);
+  } catch (e) { /* abaikan */ }
+}
+function hfwMuat() {   // catatan belum siap: muat lalu pasang (sekali per pemasangan; waktu habis = tidak ada kartu, bukan putaran ulang)
+  if (HFW.muat || (HFN.ready && HTS.ready)) return; HFW.muat = true;
+  Promise.all([hfnLoad(), htsLoad()]).then(() => { HFW.muat = false; hfwApply(); }, () => { HFW.muat = false; });
+}
+{ const b = hfrMount; hfrMount = function () { const r = b.apply(this, arguments); try { document.querySelectorAll('#hfwBody').forEach(x => x.remove()); HFW.sig = ''; hfwApply(); hfwMuat(); } catch (e) { /* abaikan */ } return r; }; }
+{ const b = hfrDraw; hfrDraw = function () { b.apply(this, arguments); hfwApply(); }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h4d: Object.freeze({ maks: HFW_MAKS, html: hfwHtml, pola: hfwPola, apply: hfwApply }) }));
+/* ===== OTH-6h4d-end ===== */
+/* ===== OTH-6h5a-begin (26 Nov 2026): Sinaps > Hafalan, H5-1 = CATATAN PRIBADI PER AYAT, LOGIKA MURNI (TANPA penyimpanan, TANPA tampilan, TANPA tombol; penyimpanan = H5-2, tampilan = H5-3). TAFSIRAN SAYA (catatan OTH-5a hanya berbunyi \"catatan pribadi per ayat\"; mohon dikoreksi): SATU catatan teks polos per ayat; bentuk `{ \"<surah>\": { \"<ayat>\": { t:\"teks\", u:waktuMs } } }` (kunci surah kanonik \"1\"..\"114\", kunci ayat 1..jumlah ayat surah itu; `u` = bilangan bulat milidetik 0..4102444800000, dipasok pemanggil, 0 = tak diketahui); teks dibersihkan (CR/CRLF dan U+2028/2029 jadi baris baru, karakter kontrol dan pengatur arah tulis U+202A-202E, U+2066-2069 dibuang, tab jadi spasi, spasi akhir baris dibuang, 3+ baris kosong jadi 1, pangkas ujung); batas 500 karakter per catatan (dihitung per titik kode, bukan per unit UTF-16) dan 1000 catatan seluruhnya; saat menulis, teks terlalu panjang DITOLAK (bukan dipotong diam-diam), saat membaca data kotor (simpanan, impor) dipotong; bila lebih dari 1000 catatan terbaca, yang dipertahankan 1000 TERBARU menurut `u` (seri: surah kecil, ayat kecil). GABUNG (untuk cadangan/sinkron nanti): per ayat catatan yang `u`-nya LEBIH BARU menang; `u` sama = teks yang lebih besar menurut urutan kode menang (supaya hasil sama di kedua arah); teks sama = `u` terbesar. Penghapusan TIDAK disebarkan oleh gabung (tidak ada tanda hapus; keputusan H5-2). Semua fungsi menerima masukan apa pun, tidak melempar, tidak mengubah masukan, mengembalikan objek beku. Membalik: hapus blok ini. ===== */
+const HCT_MAKS = 1000, HCT_PANJANG = 500, HCT_WAKTU = 4102444800000;
+const hctWaktuSah = u => Number.isInteger(u) && u >= 0 && u <= HCT_WAKTU;
+function hctTeks(s) {   // MURNI: teks apa pun -> teks catatan BERSIH (tanpa pemotongan panjang); bukan teks = ''
+  if (typeof s !== 'string') return '';
+  return s.replace(/\r\n?|[\u2028\u2029]/g, '\n')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFEFF\u202A-\u202E\u2066-\u2069]/g, '')
+    .replace(/\t/g, ' ').replace(/ +\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+function hctPanjang(s) { return Array.from(hctTeks(s)).length; }   // MURNI: jumlah karakter (titik kode) teks yang sudah dibersihkan
+function hctBaca(raw) {   // MURNI: data mentah (simpanan, impor, apa pun) -> { data, buang, pangkas } beku; buang = isian yang dibuang karena tidak sah (satu per ayat, atau satu per surah yang rusak); pangkas = catatan yang tersisih karena melewati HCT_MAKS
+  const o = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, ada = [];
+  let buang = 0;
+  Object.keys(o).forEach(ks => {
+    const n = /^[0-9]{1,3}$/.test(ks) && String(Number(ks)) === ks ? hfzNo(ks) : 0, sub = o[ks];
+    if (!n || sub === null || typeof sub !== 'object' || Array.isArray(sub)) { buang++; return; }
+    Object.keys(sub).forEach(as => {
+      const a = /^[0-9]{1,4}$/.test(as) && String(Number(as)) === as ? hfhAyat(n, Number(as)) : 0, e = sub[as];
+      const t = e !== null && typeof e === 'object' && !Array.isArray(e) ? hctTeks(e.t) : '';
+      if (!a || !t) { buang++; return; }
+      ada.push({ n, a, t: hctTeks(Array.from(t).slice(0, HCT_PANJANG).join('')), u: hctWaktuSah(e.u) ? e.u : 0 });
+    });
+  });
+  ada.sort((x, y) => y.u - x.u || x.n - y.n || x.a - y.a);
+  const simpan = ada.slice(0, HCT_MAKS).sort((x, y) => x.n - y.n || x.a - y.a), data = {};
+  simpan.forEach(e => { const k = String(e.n); (data[k] = data[k] || {})[String(e.a)] = Object.freeze({ t: e.t, u: e.u }); });
+  Object.keys(data).forEach(k => Object.freeze(data[k]));
+  return Object.freeze({ data: Object.freeze(data), buang, pangkas: ada.length - simpan.length });
+}
+function hctBersih(raw) { return hctBaca(raw).data; }   // MURNI: data apa pun -> { surah: { ayat: { t, u } } } BERSIH beku
+function hctGet(cat, n, a) {   // MURNI: catatan { t, u } ayat a surah n, atau null
+  const k = hfzNo(n), v = k ? hfhAyat(n, a) : 0, d = hctBersih(cat);
+  return k && v && d[String(k)] && d[String(k)][String(v)] ? d[String(k)][String(v)] : null;
+}
+function hctHitung(cat) {   // MURNI: -> { total, surah } beku; surah = jumlah surah yang punya catatan
+  const d = hctBersih(cat); let total = 0; const ks = Object.keys(d);
+  ks.forEach(k => { total += Object.keys(d[k]).length; });
+  return Object.freeze({ total, surah: ks.length });
+}
+function hctDaftar(cat, n) {   // MURNI: catatan surah n -> larik beku [{ a, t, u }] naik menurut ayat; surah tak sah = []
+  const k = hfzNo(n), d = hctBersih(cat), out = [];
+  if (k && d[String(k)]) Object.keys(d[String(k)]).forEach(v => out.push(Object.freeze({ a: Number(v), t: d[String(k)][v].t, u: d[String(k)][v].u })));
+  return Object.freeze(out);
+}
+function hctSet(cat, n, a, teks, u) {   // MURNI: tulis/ubah catatan -> { ok:true, ubah, baru, data } atau { ok:false, kode: surah_tak_sah | ayat_tak_sah | teks_bukan_teks | waktu_tak_sah | kosong | terlalu_panjang | penuh }; teks sama dengan yang ada = ubah:false (waktu TIDAK dimajukan)
+  const gagal = kode => Object.freeze({ ok: false, kode }), k = hfzNo(n), v = k ? hfhAyat(n, a) : 0;
+  if (!k) return gagal('surah_tak_sah');
+  if (!v) return gagal('ayat_tak_sah');
+  if (typeof teks !== 'string') return gagal('teks_bukan_teks');
+  if (!hctWaktuSah(u)) return gagal('waktu_tak_sah');
+  const t = hctTeks(teks);
+  if (!t) return gagal('kosong');
+  if (Array.from(t).length > HCT_PANJANG) return gagal('terlalu_panjang');
+  const d = hctBersih(cat), K = String(k), V = String(v), lama = d[K] && d[K][V] ? d[K][V] : null;
+  if (lama && lama.t === t) return Object.freeze({ ok: true, ubah: false, baru: false, data: d });
+  if (!lama && hctHitung(d).total >= HCT_MAKS) return gagal('penuh');
+  const x = Object.assign({}, d); x[K] = Object.assign({}, d[K] || {}); x[K][V] = { t, u };
+  return Object.freeze({ ok: true, ubah: true, baru: !lama, data: hctBersih(x) });
+}
+function hctHapus(cat, n, a) {   // MURNI: hapus catatan -> { ok:true, ubah, data } atau { ok:false, kode: surah_tak_sah | ayat_tak_sah }; catatan yang tidak ada = ubah:false
+  const k = hfzNo(n), v = k ? hfhAyat(n, a) : 0;
+  if (!k) return Object.freeze({ ok: false, kode: 'surah_tak_sah' });
+  if (!v) return Object.freeze({ ok: false, kode: 'ayat_tak_sah' });
+  const d = hctBersih(cat), K = String(k), V = String(v);
+  if (!d[K] || !d[K][V]) return Object.freeze({ ok: true, ubah: false, data: d });
+  const x = Object.assign({}, d); x[K] = Object.assign({}, d[K]); delete x[K][V];
+  return Object.freeze({ ok: true, ubah: true, data: hctBersih(x) });
+}
+const hctMenang = (i, l) => (i.u !== l.u ? i.u > l.u : i.t > l.t);   // MURNI: apakah catatan i mengalahkan l (u lebih baru; seri: teks lebih besar)
+function hctGabung(cur, raw) {   // MURNI: gabung catatan lokal `cur` dengan `raw` (cadangan/sinkron) -> { data, baru, ganti, simpan, sama, tak, pangkas } beku; baru = ayat yang hanya ada di raw; ganti = raw menang atas isi lokal yang beda; simpan = lokal menang atas raw yang beda; sama = teks sama (waktu terbesar dipakai); tak = isian raw tak sah; hasil SAMA di kedua arah (komutatif, asosiatif, idempoten)
+  const c = hctBersih(cur), r = hctBaca(raw), x = {};
+  let baru = 0, ganti = 0, simpan = 0, sama = 0;
+  Object.keys(c).forEach(k => { x[k] = Object.assign({}, c[k]); });
+  Object.keys(r.data).forEach(k => Object.keys(r.data[k]).forEach(v => {
+    const i = r.data[k][v], l = c[k] && c[k][v] ? c[k][v] : null;
+    if (!l) { baru++; (x[k] = x[k] || {})[v] = i; }
+    else if (l.t === i.t) { sama++; if (i.u > l.u) x[k][v] = i; }
+    else if (hctMenang(i, l)) { ganti++; x[k][v] = i; }
+    else simpan++;
+  }));
+  const g = hctBaca(x);
+  return Object.freeze({ data: g.data, baru, ganti, simpan, sama, tak: r.buang, pangkas: g.pangkas });
+}
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h5a: Object.freeze({ teks: hctTeks, panjang: hctPanjang, baca: hctBaca, bersih: hctBersih, get: hctGet, hitung: hctHitung, daftar: hctDaftar, set: hctSet, hapus: hctHapus, gabung: hctGabung, maks: HCT_MAKS, maksTeks: HCT_PANJANG, maksWaktu: HCT_WAKTU }) }));
+/* ===== OTH-6h5a-end ===== */
+/* ===== OTH-6h5d-begin (26 Nov 2026): Sinaps > Hafalan, H5-2d-1 = TANDA HAPUS (penanda hapus) untuk catatan pribadi per ayat, LOGIKA MURNI (tanpa penyimpanan, tanpa tampilan; menyambung ke simpanan/cadangan/sinkron = H5-2d-2). Keputusan pemilik 26 Nov 2026 atas keputusan terbuka (a) H5-2c: "buat penanda hapus". TAFSIRAN SAYA (mohon dikoreksi): (1) bentuk `{ "<surah>": { "<ayat>": waktuMs } }` = waktu catatan itu dihapus; (2) tiap ayat paling banyak SATU dari {catatan, tanda hapus} (bentuk kanonik, seperti register "terbaru menang"): tanda hapus yang waktunya >= waktu catatan = catatan MATI (seri = hapus menang, supaya yang dihapus tetap terhapus); catatan yang lebih baru daripada tanda hapusnya menggantikannya dan tanda hapus itu dibuang; (3) tanda hapus <= 1000 (HCD_MAKS), yang terbaru dipertahankan; (4) menghapus catatan yang ADA = catatan dibuang + tanda hapus bertanggal max(waktu, waktu catatan + 1); menghapus yang tidak ada = tidak ada perubahan dan TIDAK membuat tanda hapus; (5) menulis catatan pada ayat yang bertanda hapus memakai waktu > waktu tanda hapusnya, lalu tanda hapus itu dibuang. Gabung dua keadaan = per ayat terbaru menang: komutatif, asosiatif, idempoten (selama tidak melewati batas 1000). Semua fungsi menerima masukan apa pun, tidak melempar, tidak mengubah masukan, mengembalikan objek beku. Membalik: hapus blok ini. ===== */
+const HCD_MAKS = 1000;
+const hcdObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+const hcdAda = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+function hcdBaca(raw) {   // MURNI: data mentah { "<surah>": { "<ayat>": waktuMs } } apa pun -> { del, buang, pangkas } beku; buang = isian tak sah (satu per ayat, atau satu per surah rusak); pangkas = tanda hapus tersisih karena melewati HCD_MAKS (yang terbaru dipertahankan; seri: surah kecil, ayat kecil)
+  const o = hcdObj(raw) ? raw : {}, ada = [];
+  let buang = 0;
+  Object.keys(o).forEach(ks => {
+    const n = /^[0-9]{1,3}$/.test(ks) && String(Number(ks)) === ks ? hfzNo(ks) : 0, sub = o[ks];
+    if (!n || !hcdObj(sub)) { buang++; return; }
+    Object.keys(sub).forEach(as => {
+      const a = /^[0-9]{1,4}$/.test(as) && String(Number(as)) === as ? hfhAyat(n, Number(as)) : 0;
+      if (!a || !hctWaktuSah(sub[as])) { buang++; return; }
+      ada.push({ n, a, u: sub[as] });
+    });
+  });
+  ada.sort((x, y) => y.u - x.u || x.n - y.n || x.a - y.a);
+  const simpan = ada.slice(0, HCD_MAKS).sort((x, y) => x.n - y.n || x.a - y.a), del = {};
+  simpan.forEach(e => { const k = String(e.n); (del[k] = del[k] || {})[String(e.a)] = e.u; });
+  Object.keys(del).forEach(k => Object.freeze(del[k]));
+  return Object.freeze({ del: Object.freeze(del), buang, pangkas: ada.length - simpan.length });
+}
+function hcdGet(del, n, a) {   // MURNI: waktu tanda hapus ayat a surah n, atau null
+  const k = hfzNo(n), v = k ? hfhAyat(n, a) : 0, d = hcdBaca(del).del;
+  return k && v && d[String(k)] && hcdAda(d[String(k)], String(v)) ? d[String(k)][String(v)] : null;
+}
+function hcdHitung(del) { const d = hcdBaca(del).del; let total = 0; Object.keys(d).forEach(k => { total += Object.keys(d[k]).length; }); return total; }   // MURNI: jumlah tanda hapus
+function hcdSaring(cat, del) {   // MURNI: catatan yang MASIH HIDUP terhadap tanda hapus (mati bila tanda hapus ayatnya >= waktu catatan) -> { cat, mati } beku
+  const c = hctBersih(cat), d = hcdBaca(del).del, x = {};
+  let mati = 0;
+  Object.keys(c).forEach(k => Object.keys(c[k]).forEach(v => {
+    if (d[k] && hcdAda(d[k], v) && d[k][v] >= c[k][v].u) { mati++; return; }
+    (x[k] = x[k] || {})[v] = c[k][v];
+  }));
+  return Object.freeze({ cat: hctBersih(x), mati });
+}
+function hcdTerap(cat, del) {   // MURNI: pasangan (catatan, tanda hapus) apa pun -> bentuk KANONIK { cat, del, mati, usang } beku: catatan mati bila tanda hapusnya >= waktunya; tanda hapus yang sudah ditimpa catatan lebih baru = usang (dibuang); tanda hapus <= HCD_MAKS terbaru
+  const s = hcdSaring(cat, del), d = hcdBaca(del).del, x = {};
+  let usang = 0;
+  Object.keys(d).forEach(k => Object.keys(d[k]).forEach(v => {
+    if (s.cat[k] && s.cat[k][v]) { usang++; return; }
+    (x[k] = x[k] || {})[v] = d[k][v];
+  }));
+  return Object.freeze({ cat: s.cat, del: hcdBaca(x).del, mati: s.mati, usang });
+}
+function hcdKeadaan(st) { const o = hcdObj(st) ? st : {}, t = hcdTerap(o.cat, o.del); return Object.freeze({ cat: t.cat, del: t.del }); }   // MURNI: { cat, del } apa pun -> keadaan kanonik beku
+function hcdUnion(a, b) {   // MURNI: gabung dua peta tanda hapus, per ayat yang TERBARU -> { del, tambah } beku; tambah = tanda hapus di b yang belum ada di a atau lebih baru
+  const p = hcdBaca(a).del, q = hcdBaca(b).del, x = {};
+  let tambah = 0;
+  [p, q].forEach(m => Object.keys(m).forEach(k => Object.keys(m[k]).forEach(v => { const o = (x[k] = x[k] || {}); if (!hcdAda(o, v) || m[k][v] > o[v]) o[v] = m[k][v]; })));
+  Object.keys(q).forEach(k => Object.keys(q[k]).forEach(v => { if (!(p[k] && hcdAda(p[k], v)) || q[k][v] > p[k][v]) tambah++; }));
+  return Object.freeze({ del: hcdBaca(x).del, tambah });
+}
+function hcdGabung(a, b) {   // MURNI: gabung dua keadaan { cat, del } -> keadaan kanonik beku { cat, del }; per ayat yang terbaru menang (catatan lawan catatan = aturan H5-1; tanda hapus >= catatan = terhapus); komutatif, asosiatif, idempoten selama gabungan <= 1000 catatan dan <= 1000 tanda hapus
+  const p = hcdKeadaan(a), q = hcdKeadaan(b), du = hcdUnion(p.del, q.del).del;
+  const g = hctGabung(hcdSaring(p.cat, du).cat, hcdSaring(q.cat, du).cat), t = hcdTerap(g.data, du);
+  return Object.freeze({ cat: t.cat, del: t.del });
+}
+const hcdSalin = d => { const x = {}; Object.keys(d).forEach(k => { x[k] = Object.assign({}, d[k]); }); return x; };
+function hcdTulis(st, n, a, teks, w) {   // MURNI: tulis/ubah catatan pada keadaan st -> { ok:true, ubah, baru, data, del } atau { ok:false, kode } (kode seperti hctSet; tambahan: waktu_tak_sah bila waktu tidak bisa lebih baru dari tanda hapus ayat itu); waktu catatan = max(w, waktu catatan lama + 1, waktu tanda hapus + 1); tanda hapus ayat itu dibuang bila catatan berubah
+  const s = hcdKeadaan(st), l = hctGet(s.cat, n, a), tb = hcdGet(s.del, n, a);
+  const wu = hctWaktuSah(w) ? Math.min(HCT_WAKTU, Math.max(w, l ? l.u + 1 : 0, tb !== null ? tb + 1 : 0)) : w;
+  const r = hctSet(s.cat, n, a, teks, wu);
+  if (!r.ok) return r;
+  if (tb !== null && wu <= tb) return Object.freeze({ ok: false, kode: 'waktu_tak_sah' });
+  if (!r.ubah) return Object.freeze({ ok: true, ubah: false, baru: false, data: r.data, del: s.del });
+  const x = hcdSalin(s.del); if (tb !== null) delete x[String(hfzNo(n))][String(hfhAyat(n, a))];
+  return Object.freeze({ ok: true, ubah: true, baru: r.baru, data: r.data, del: hcdBaca(x).del });
+}
+function hcdHapus(st, n, a, w) {   // MURNI: hapus catatan pada keadaan st -> { ok:true, ubah, data, del } atau { ok:false, kode: surah_tak_sah | ayat_tak_sah | waktu_tak_sah }; catatan yang tidak ada = ubah:false dan TIDAK membuat tanda hapus; yang ada = dibuang + tanda hapus bertanggal max(w, waktu catatan + 1)
+  const s = hcdKeadaan(st), r = hctHapus(s.cat, n, a);
+  if (!r.ok) return r;
+  if (!hctWaktuSah(w)) return Object.freeze({ ok: false, kode: 'waktu_tak_sah' });
+  if (!r.ubah) return Object.freeze({ ok: true, ubah: false, data: r.data, del: s.del });
+  const l = hctGet(s.cat, n, a), x = hcdSalin(s.del), K = String(hfzNo(n));
+  (x[K] = x[K] || {})[String(hfhAyat(n, a))] = Math.min(HCT_WAKTU, Math.max(w, l.u + 1));
+  return Object.freeze({ ok: true, ubah: true, data: r.data, del: hcdBaca(x).del });
+}
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h5d: Object.freeze({ baca: hcdBaca, get: hcdGet, hitung: hcdHitung, saring: hcdSaring, terap: hcdTerap, keadaan: hcdKeadaan, union: hcdUnion, gabung: hcdGabung, tulis: hcdTulis, hapus: hcdHapus, maks: HCD_MAKS }) }));
+/* ===== OTH-6h5d-end ===== */
+/* ===== OTH-6h5e (H5-2d-2, 26 Nov 2026): blok ini sudah memuat TANDA HAPUS: bentuk simpanan { v, cat, del?, u } (`del` hanya ada bila tidak kosong; bentuk tanpa penghapusan sama dengan H5-2a/b), hapus = tanda hapus bertanggal (hcdHapus), tulis memakai hcdTulis. ===== */
+/* ===== OTH-6h5b-begin (26 Nov 2026): Sinaps > Hafalan, H5-2a = TEMPAT SIMPAN catatan pribadi per ayat `dailylog:hafalan-cat:v1` (pola OTH-6h4b; TANPA tampilan; cadangan/impor/sinkron = H5-2b). Bentuk { v:1, cat:{ "<surah>":{ "<ayat>":{ t, u } } }, u } (isi `cat` = hctBaca, H5-1). Data dari versi lebih baru = DIBLOK (tidak ditulis). Muat yang kehabisan waktu = BELUM siap (bukan dianggap kosong, supaya catatan tersimpan tidak tertimpa). Waktu catatan yang DIUBAH selalu lebih baru daripada versi lamanya walau jam perangkat mundur, supaya versi lama dari perangkat lain tidak menang saat digabung. Hapus hanya di perangkat ini (tanpa tanda hapus; keputusan (d) H5-1, bawaan). "Hapus semua data" ikut mengosongkan. Membalik: hapus blok ini (dan blok OTH-6h5c bila ada). ===== */
+const HCS_KEY = 'dailylog:hafalan-cat:v1', HCS_V = 1, HCS_WAIT = 4000;
+const hcsObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+function hcsBentuk(cat, del, u) { const o = { v: HCS_V, cat }; if (Object.keys(del).length) o.del = del; o.u = u; return Object.freeze(o); }   // MURNI: bentuk simpanan beku; `del` hanya ada bila tidak kosong
+function hcsClean(raw) {   // MURNI: masukan apa pun -> { data:{v,cat,del?,u}, buang, pangkas, catatan } beku, bentuk KANONIK (hcdTerap: catatan yang kalah dari tanda hapus dibuang); tidak melempar, tidak mengubah masukan
+  const o = hcsObj(raw) ? raw : null, catatan = [];
+  if (raw !== null && raw !== undefined && !o) catatan.push('bukan_objek');
+  if (o && typeof o.v === 'number' && o.v > HCS_V) catatan.push('versi_baru');
+  const b = hctBaca(o ? o.cat : null), d = hcdBaca(o ? o.del : null), rusak = (o && o.cat !== undefined && !hcsObj(o.cat) ? 1 : 0) + (o && o.del !== undefined && !hcsObj(o.del) ? 1 : 0), k = hcdTerap(b.data, d.del);
+  return Object.freeze({ data: hcsBentuk(k.cat, k.del, o && hctWaktuSah(o.u) ? o.u : 0), buang: b.buang + d.buang + rusak, pangkas: b.pangkas + d.pangkas, catatan: Object.freeze(catatan) });
+}
+const HCS = { ready: false, loading: false, p: null, gen: 0, blocked: false, catatan: [], data: hcsClean(null).data };   // gen naik tiap "Hapus semua data": hasil muat yang datang terlambat dibuang
+STORES.hafalanCat = { key: HCS_KEY, get: () => HCS.data }; dirty.hafalanCat = false;
+function hcsLoad0() {
+  const g = HCS.gen; HCS.loading = true;
+  const lama = new Promise(r => setTimeout(() => r(undefined), HCS_WAIT));
+  return Promise.race([store.load(HCS_KEY), lama]).then(raw => {
+    if (g !== HCS.gen) return;
+    if (raw === undefined) { HCS.p = null; return; }   // waktu habis: BELUM siap
+    const r = hcsClean(raw); HCS.data = r.data; HCS.catatan = r.catatan.slice(); HCS.blocked = r.catatan.indexOf('versi_baru') >= 0; HCS.ready = true;
+  }).catch(() => { if (g === HCS.gen) HCS.p = null; }).then(() => { if (g === HCS.gen) HCS.loading = false; });
+}
+function hcsLoad() { if (!HCS.p) HCS.p = hcsLoad0(); return HCS.p; }
+function hcsPasang(cat, del, w) { HCS.data = hcsBentuk(cat, del, Math.min(HCT_WAKTU, Math.max(w, HCS.data.u + 1))); dirty.hafalanCat = true; queueSave('hafalanCat'); }
+async function hcsUbah(kerja, now) {   // -> hasil hctSet/hctHapus, atau { ok:false, kode: belum_siap | versi_baru | waktu_tak_sah }; menulis HANYA bila isi berubah
+  await hcsLoad();
+  const gagal = kode => Object.freeze({ ok: false, kode });
+  if (!HCS.ready) return gagal('belum_siap');
+  if (HCS.blocked) return gagal('versi_baru');
+  const w = now === undefined ? Date.now() : now;
+  if (!hctWaktuSah(w)) return gagal('waktu_tak_sah');
+  const r = kerja({ cat: HCS.data.cat, del: HCS.data.del || {} }, w);
+  if (r.ok && r.ubah) hcsPasang(r.data, r.del, w);
+  return r;
+}
+function hcsTulis(n, a, teks, now) { return hcsUbah((s, w) => hcdTulis(s, n, a, teks, w), now); }
+function hcsHapus(n, a, now) { return hcsUbah((s, w) => hcdHapus(s, n, a, w), now); }   // catatan dibuang + TANDA HAPUS bertanggal (tidak kembali lewat impor/sinkron); yang tidak ada = tidak ada perubahan
+function hcsState() { const h = hctHitung(HCS.data.cat); return Object.freeze({ ready: HCS.ready, loading: HCS.loading, blocked: HCS.blocked, dirty: dirty.hafalanCat, catatan: HCS.catatan.slice(), total: h.total, surah: h.surah, tanda: hcdHitung(HCS.data.del || {}), u: HCS.data.u }); }
+function hcsWipe() { HCS.gen++; HCS.data = hcsClean(null).data; HCS.blocked = false; HCS.catatan = []; HCS.ready = true; HCS.loading = false; HCS.p = Promise.resolve(); }   // dipanggil "Hapus semua data": sesudahnya flush menulis data kosong
+{ const baseHcsWipe = odWipe; odWipe = function () { hcsWipe(); return baseHcsWipe.apply(this, arguments); }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h5b: Object.freeze({ key: HCS_KEY, clean: hcsClean, load: hcsLoad, get: () => HCS.data, tulis: hcsTulis, hapus: hcsHapus, state: hcsState }) }));
+/* ===== OTH-6h5b-end ===== */
+/* ===== OTH-6h5c-begin (26 Nov 2026): Sinaps > Hafalan, H5-2b = catatan ayat (H5-2a, `dailylog:hafalan-cat:v1`) IKUT cadangan JSON dan impor (`extra.hafalanCat`) dan jalur SINKRON yang sama (pola OTH-6h4c). hcsSnap = salinan bersih untuk cadangan (null bila tidak ada catatan). hcsMergeIn = gabung MURNI memakai hctGabung (per ayat yang lebih baru menang), TETAPI catatan lokal TIDAK PERNAH dibuang karena batas 1000: catatan BARU dari file hanya masuk sebanyak sisa ruang (yang terbaru dulu), sisanya dilaporkan. Selama gabungan <= 1000 hasilnya sama di kedua arah. Catatan lokal dari versi lebih baru (`HCS.blocked`) tidak diekspor dan tidak ditimpa. Gabung tidak pernah menghapus, jadi catatan yang dihapus bisa kembali dari cadangan lama atau perangkat lain. exMergeCat dipanggil exMerge (apply=false hanya menghitung). Membalik: hapus blok ini dan sambungannya di app/001 (patch_oth6h5c.py). ===== */
+function hcsSnap(data) { const d = hcsClean(data).data; return Object.keys(d.cat).length || d.del ? d : null; }   // MURNI: data apa pun -> { v, cat, u } bersih beku, atau null bila tidak ada catatan
+function hcsMergeIn(cur, raw) {   // MURNI: -> { data, add, ganti, hapus, tanda, penuh, tak, baru, ubah } beku; add = catatan BARU di sini; ganti = catatan lokal diganti versi file yang menang; hapus = catatan lokal yang mati karena tanda hapus di file; tanda = tanda hapus baru/lebih baru di sini; penuh = catatan file yang tidak masuk karena batas; tak = isian file tidak sah; baru = file dari versi lebih baru; ubah = data hasil berbeda dari lokal
+  const c = hcsClean(cur).data, inc = hcsClean(raw), m = inc.data, cd = c.del || {}, md = m.del || {};
+  const du = hcdUnion(cd, md).del, lk = hcdSaring(c.cat, du), lok = lk.cat, msc = hcdSaring(m.cat, du).cat, calon = [], saring = {};
+  Object.keys(msc).forEach(k => Object.keys(msc[k]).forEach(v => { if (!(lok[k] && lok[k][v])) calon.push({ k, v, u: msc[k][v].u }); }));
+  calon.sort((x, y) => y.u - x.u || x.k - y.k || x.v - y.v);
+  const tolak = new Set(calon.slice(HCT_MAKS - hctHitung(lok).total).map(e => e.k + ':' + e.v));
+  Object.keys(msc).forEach(k => Object.keys(msc[k]).forEach(v => { if (!tolak.has(k + ':' + v)) (saring[k] = saring[k] || {})[v] = msc[k][v]; }));
+  const g = hctGabung(lok, saring), z = hcdTerap(g.data, du), u = Math.max(c.u, m.u);
+  let tanda = 0;
+  Object.keys(z.del).forEach(k => Object.keys(z.del[k]).forEach(v => { if (!(cd[k] && hcdAda(cd[k], v)) || z.del[k][v] > cd[k][v]) tanda++; }));
+  return Object.freeze({ data: hcsBentuk(z.cat, z.del, u), add: g.baru, ganti: g.ganti, hapus: lk.mati, tanda, penuh: tolak.size + inc.pangkas, tak: inc.buang, baru: inc.catatan.indexOf('versi_baru') >= 0, ubah: u !== c.u || JSON.stringify(z.cat) !== JSON.stringify(c.cat) || JSON.stringify(z.del) !== JSON.stringify(cd) });
+}
+function hcsSnapOut() { return HCS.blocked ? null : hcsSnap(HCS.data); }   // catatan lokal dari versi lebih baru: tidak diekspor
+function exMergeCat(src, r, apply) {   // dipanggil exMerge
+  r.exAdded = r.exAdded || 0; r.exSame = r.exSame || 0;
+  if (!src || typeof src !== 'object' || !src.hafalanCat) return;
+  if (HCS.blocked) { r.hcBlok = 1; return; }   // catatan lokal dari versi lebih baru: tidak ditimpa
+  const m = hcsMergeIn(HCS.data, src.hafalanCat), n0 = m.add + m.ganti + m.hapus, tt = n0 ? 0 : m.tanda, n = n0 + tt;   // OTH-6h5e: catatan yang mati karena tanda hapus ikut dihitung; tanda hapus yang tidak menyentuh catatan apa pun dihitung hanya bila tidak ada perubahan lain (supaya tetap bisa diadopsi lewat impor)
+  r.hcAdd = (r.hcAdd || 0) + m.add; r.hcUpd = (r.hcUpd || 0) + m.ganti; r.hcDel = (r.hcDel || 0) + m.hapus; r.hcTanda = (r.hcTanda || 0) + tt; r.hcPenuh = (r.hcPenuh || 0) + m.penuh; r.hcTak = (r.hcTak || 0) + m.tak;
+  if (n) r.exAdded += n; else r.exSame++;
+  if (apply && m.ubah) { HCS.data = m.data; dirty.hafalanCat = true; queueSave('hafalanCat'); }
+}
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h5c: Object.freeze({ snap: hcsSnap, mergeIn: hcsMergeIn, snapOut: hcsSnapOut, exMerge: exMergeCat }) }));
+/* ===== OTH-6h5c-end ===== */
+/* ===== OTH-6h5f-begin (26 Nov 2026): Sinaps > Hafalan, Ruang hafal, H5-3a = IKON CATATAN PER AYAT + LEMBAR TULIS (menyambung penyimpanan H5-2 ke layar). Satu ikon (44 px) di baris nomor ayat, sesudah tombol putar; bertanda titik bila ayat sudah punya catatan. Mengetuknya membuka lembar `openSheet` (kolom teks #shText): ayat Arab, kolom tulis, hitungan huruf (maks 500, dihitung per titik kode lewat hctPanjang), Simpan (mati bila kosong, terlalu panjang, atau tidak berubah), Hapus (dua ketukan: ketukan pertama mengubah label jadi \"Ketuk lagi untuk hapus\"). Menulis HANYA lewat hcsTulis/hcsHapus (pintu simpan H5-2). Catatan dari versi lebih baru (HCS.blocked): lembar hanya BACA. Rangkuman per surah dan lompatan ke ayat = H5-3b. Awalan pengenal `hci`/`HCI`. Membalik: hapus blok ini dan CSS OTH-6h5f. ===== */
+const HCI_IC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h8.5l3.5 3.5v11.5H6z"/><path d="M9 12h6M9 15.5h4"/></svg>';
+function hciPesan(kode) {   // MURNI: kode galat hcsTulis/hcsHapus -> kalimat; kode tak dikenal = kalimat umum
+  const m = { kosong: 'Catatan masih kosong. Gunakan Hapus bila ingin membuangnya.', terlalu_panjang: 'Catatan terlalu panjang. Maksimal ' + HCT_PANJANG + ' huruf.', penuh: 'Sudah ada ' + HCT_MAKS + ' catatan. Hapus satu catatan dulu.', belum_siap: 'Catatan belum bisa dibaca di perangkat ini.', versi_baru: 'Catatan berasal dari versi aplikasi yang lebih baru, jadi tidak bisa diubah di sini.', waktu_tak_sah: 'Jam perangkat tidak wajar, catatan tidak disimpan.' };
+  return typeof kode === 'string' && Object.prototype.hasOwnProperty.call(m, kode) ? m[kode] : 'Catatan tidak bisa disimpan.';
+}
+function hciStatus(teks, awal, blok) {   // MURNI: isi kolom + teks tersimpan + diblokir? -> { n, maks, lebih, kosong, kotor, simpan } beku
+  const b = hctTeks(teks), a = typeof awal === 'string' ? awal : '', n = Array.from(b).length, lebih = n > HCT_PANJANG, kosong = n === 0, kotor = b !== a;
+  return Object.freeze({ n, maks: HCT_PANJANG, lebih, kosong, kotor, simpan: blok !== true && !kosong && !lebih && kotor });
+}
+function hciLabel(a, ada) { return (ada ? 'Lihat atau ubah catatan ayat ' : 'Tulis catatan ayat ') + a; }   // MURNI
+function hciTombol(a, ada) {   // MURNI: tombol ikon untuk ayat a; ada = sudah punya catatan
+  return '<button class="hfr-cn' + (ada ? ' has' : '') + '" type="button" data-q="hciBuka" data-a="' + a + '" data-fk="hfr-cn-' + a + '" aria-label="' + hciLabel(a, ada) + '">' + HCI_IC + '</button>';
+}
+function hciAda(a) { return HCS.ready && HFR.n ? !!hctGet(HCS.data.cat, HFR.n, a) : false; }
+{ const b = hfrAyat; hfrAyat = function (s) {   // sisipkan ikon catatan di akhir baris nomor ayat
+  return b.apply(this, arguments).replace(/<div class="hfr-hd">([\s\S]*?)<\/div>/g, (m, x) => { const k = /aria-label="Ayat (\d+)"/.exec(x); return k ? '<div class="hfr-hd">' + x + hciTombol(Number(k[1]), hciAda(Number(k[1]))) + '</div>' : m; });
+}; }
+function hciApply() {   // perbarui penanda di tempat tanpa gambar ulang kartu
+  const r = $('#hfrBody'); if (!r || !HFR.n) return;
+  r.querySelectorAll('.hfr-a').forEach(li => {
+    const a = Number(li.id.slice(6)), bt = li.querySelector('.hfr-cn'); if (!bt) return;
+    const ada = hciAda(a); bt.classList.toggle('has', ada); bt.setAttribute('aria-label', hciLabel(a, ada));
+  });
+}
+{ const b = hfrHfApply; hfrHfApply = function () { const v = b.apply(this, arguments); hciApply(); if (!HCS.ready && HFR.n) hcsLoad().then(hciApply).catch(() => { /* diam */ }); return v; }; }
+const HCI = { n: 0, a: 0, awal: '', blok: false, hapus: false, selesai: false };
+function hciCacah() { const t = $('#shText'), s = hciStatus(t ? t.value : '', HCI.awal, HCI.blok), c = $('#hciC'); if (c) { c.textContent = s.n + ' dari ' + s.maks + ' huruf'; c.classList.toggle('is-lebih', s.lebih); }
+  const bt = $('#hciSimpan'); if (bt) bt.disabled = !s.simpan; return s; }
+function hciTutupOk(pesan) { HCI.selesai = true; closeSheet(); hciApply(); toast(pesan); }
+async function hciSimpan() {
+  const t = $('#shText'); if (!t || HCI.blok) return; const s = hciStatus(t.value, HCI.awal, false); if (!s.simpan) return;
+  const r = await hcsTulis(HCI.n, HCI.a, t.value);
+  if (r && r.ok) hciTutupOk(r.ubah ? 'Catatan disimpan' : 'Catatan tidak berubah'); else toast(hciPesan(r && r.kode));
+}
+async function hciHapus() {
+  if (HCI.blok || !HCI.awal) return;
+  const bt = $('#hciHapus'); if (!HCI.hapus) { HCI.hapus = true; if (bt) bt.textContent = 'Ketuk lagi untuk hapus'; return; }
+  const r = await hcsHapus(HCI.n, HCI.a); if (r && r.ok) hciTutupOk('Catatan dihapus'); else toast(hciPesan(r && r.kode));
+}
+QACT.hciBuka = async el => {
+  const a = Number(el && el.dataset ? el.dataset.a : 0), s = HFR.s, n = HFR.n;
+  if (!n || !s || !Array.isArray(s.ay) || !Number.isInteger(a) || a < 1 || a > s.ay.length) return;
+  await hcsLoad(); if (!HCS.ready || HFR.n !== n) { if (!HCS.ready) toast(hciPesan('belum_siap')); return; }
+  const c = hctGet(HCS.data.cat, n, a), ay = s.ay.find(y => y && Number(y.a) === a), blok = HCS.blocked === true, nm = s.latin || s.nama || '';
+  Object.assign(HCI, { n, a, awal: c ? c.t : '', blok, hapus: false, selesai: false });
+  openSheet({ title: 'Catatan ayat ' + a + (nm ? ' \u00b7 ' + nm : ''), note: blok ? hciPesan('versi_baru') : 'Catatan pribadi, tersimpan di perangkat ini dan ikut cadangan.',
+    text: HCI.awal, readonly: blok, placeholder: 'Tulis catatan untuk ayat ini', onInput: hciCacah,
+    extra: (ay && ay.ar ? smbAyHtml(ay) : '') + '<p class="hci-c" id="hciC" role="status"></p>',
+    onClose: () => { const t = $('#shText'), k = t && !HCI.blok && !HCI.selesai ? hciStatus(t.value, HCI.awal, false).kotor : false; HCI.n = 0; HCI.a = 0; if (k) toast('Perubahan tidak disimpan'); },
+    actions: blok ? [closeBtn] : [closeBtn].concat(HCI.awal ? [{ label: 'Hapus', danger: true, fn: hciHapus }] : [], [{ label: 'Simpan', primary: true, fn: hciSimpan }]) });
+  const ab = $('#shActs'); if (ab) { const bs = ab.querySelectorAll('button'); bs.forEach(x => { if (x.textContent === 'Hapus') x.id = 'hciHapus'; if (x.textContent === 'Simpan') x.id = 'hciSimpan'; }); }
+  hciCacah(); const tt = $('#shText'); if (tt && !blok && !HCI.awal) tt.focus();
+};
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h5f: Object.freeze({ pesan: hciPesan, status: hciStatus, label: hciLabel, tombol: hciTombol, ikon: HCI_IC, apply: hciApply, buka: QACT.hciBuka, state: () => ({ n: HCI.n, a: HCI.a, awal: HCI.awal, blok: HCI.blok, hapus: HCI.hapus }) }) }));
+/* ===== OTH-6h5f-end ===== */
+/* ===== OTH-6h5g-begin (26 Nov 2026): Sinaps > Hafalan, Ruang hafal, H5-3b = RANGKUMAN CATATAN PER SURAH + LOMPAT KE AYAT. Bila surah yang terbuka punya catatan, muncul satu tombol "Catatan (N)" tepat sesudah tombol sambung ayat/isian rentang; mengetuknya membuka lembar daftar (nomor ayat + cuplikan 60 huruf, naik menurut ayat); mengetuk satu baris menutup lembar, menggulir ke ayat itu, dan menyorotnya sebentar. Hanya membaca (menulis tetap lewat lembar H5-3a). Hidup lewat hciApply (ikut simpan/hapus). Awalan `hcr`/`HCR`. Membalik: hapus blok ini dan CSS OTH-6h5g. ===== */
+const HCR_CUP = 60;
+function hcrCuplikan(t) {   // MURNI: teks catatan -> satu baris <= 60 huruf (titik kode), baris baru jadi spasi, "…" bila dipotong; bukan teks = ''
+  const s = typeof t === 'string' ? t.replace(/\s+/g, ' ').trim() : '', a = Array.from(s);
+  return a.length > HCR_CUP ? a.slice(0, HCR_CUP).join('').trimEnd() + '\u2026' : s;
+}
+function hcrJumlah(cat, n) { return hctDaftar(cat, n).length; }   // MURNI
+function hcrTombol(j) { return j > 0 ? '<div class="hfr-cr" id="hfrCr"><button class="btn sm" type="button" data-q="hcrBuka" data-fk="hfr-cr">Catatan (' + j + ')</button></div>' : ''; }   // MURNI
+function hcrBaris(x) { return '<li><button class="hcr-row" type="button" data-q="hcrLompat" data-a="' + x.a + '"><span class="hfr-nn" aria-label="Ayat ' + x.a + '">' + x.a + '</span><span class="hcr-t">' + esc(hcrCuplikan(x.t)) + '</span></button></li>'; }   // MURNI
+function hcrApply() {   // pasang/ubah/buang tombol di tempat; tanpa surah terbuka = diam
+  if (!HFR.n) return; const r = $('#hfrCr'), h = hcrTombol(HCS.ready ? hcrJumlah(HCS.data.cat, HFR.n) : 0);
+  if (!h) { if (r) r.remove(); return; }
+  if (r) { r.outerHTML = h; return; }
+  const a = $('#hfrSm') || $('#hfrRt') || $('#hfrMb') || $('#hfrProg'), y = $('#hfrBody .hfr-ay');
+  if (a) a.insertAdjacentHTML('afterend', h); else if (y) y.insertAdjacentHTML('beforebegin', h);   // tanpa jangkar (belum ada tanda hafal): tepat di atas daftar ayat
+}
+{ const b = hfrHtml; hfrHtml = function () {   // saat kartu digambar: tombol sudah ada bila simpanan siap (tanpa kedip)
+  const x = b.apply(this, arguments); if (!(HFR.n && HFR.st === 'ok' && HFR.s && HCS.ready)) return x;
+  const h = hcrTombol(hcrJumlah(HCS.data.cat, HFR.n)); return h ? x.replace('<ol class="hfr-ay">', h + '<ol class="hfr-ay">') : x;
+}; }
+{ const b = hciApply; hciApply = function () { const v = b.apply(this, arguments); hcrApply(); return v; }; }
+QACT.hcrBuka = () => {
+  { const tt = $('#toast'); if (tt) tt.hidden = true; }   /* OTH-6ui1 (U05): toast lama tidak menutupi daftar */
+  if (!HFR.n || !HCS.ready) return; const d = hctDaftar(HCS.data.cat, HFR.n); if (!d.length) return; const nm = HFR.s && (HFR.s.latin || HFR.s.nama) || '';
+  openSheet({ title: 'Catatan' + (nm ? ' \u00b7 ' + nm : ''), note: d.length + ' catatan di surah ini. Ketuk satu untuk menuju ayatnya.', extra: '<ul class="hcr-l">' + d.map(hcrBaris).join('') + '</ul>', actions: [closeBtn] });
+};
+QACT.hcrLompat = el => {
+  const a = Number(el && el.dataset ? el.dataset.a : 0); closeSheet(); const li = a ? $('#hfr-a-' + a) : null; if (!li) return;
+  let kurang = false; try { kurang = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* biasa */ }
+  li.scrollIntoView({ block: 'center', behavior: kurang ? 'auto' : 'smooth' }); li.classList.add('hcr-now'); setTimeout(() => li.classList.remove('hcr-now'), 1800);
+};
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h5g: Object.freeze({ cuplikan: hcrCuplikan, jumlah: hcrJumlah, tombol: hcrTombol, baris: hcrBaris, apply: hcrApply, cup: HCR_CUP }) }));
+/* ===== OTH-6h5g-end ===== */
+/* ===== OTH-6h6a-begin (26 Nov 2026): Sinaps > Hafalan, H6-1 = PENGINGAT HARIAN (5i), LOGIKA MURNI (TANPA penyimpanan, TANPA tampilan, TANPA notifikasi nyata; penyimpanan = H6-2, tampilan + notifikasi + berkas kalender = H6-3). TAFSIRAN SAYA (bukan kutipan pemilik): pengingat = satu aturan harian { on, jam, hari, nt, lihat, sembunyi }; jatuh tempo bila aktif, hari terpilih, jam sudah lewat, tidak disembunyikan, dan belum ada setoran hari ini (dari hftPola). Aplikasi web tidak bisa membunyikan alarm saat tertutup, jadi alarm sungguhan = berkas kalender (H6-3); notifikasi sistem hanya saat aplikasi terbuka. Semua fungsi murni: tanggal, menit, dan izin diberikan oleh pemanggil. ===== */
+const HFI_JAM0 = '06:00', HFI_RE = /^([01]\d|2[0-3]):([0-5]\d)$/, HFI_HR = Object.freeze(['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']);
+function hfiMenit(s) {   // MURNI: "HH:MM" (24 jam, dua angka) -> menit sejak tengah malam 0..1439, selain itu -1
+  if (typeof s !== 'string') return -1;
+  const m = HFI_RE.exec(s); return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
+}
+function hfiHari(tgl) {   // MURNI: tanggal YYYY-MM-DD sah -> hari pekan 0 (Minggu) .. 6 (Sabtu), selain itu -1
+  const k = hftTgl(tgl); if (!k) return -1;
+  return new Date(Date.UTC(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, Number(k.slice(8, 10)))).getUTCDay();
+}
+function hfiBersih(raw) {   // MURNI: masukan apa pun -> { on, jam, hari, nt, lihat, sembunyi } beku; tidak melempar, tidak mengubah masukan; hari bukan larik = semua hari, larik = hanya 0..6 bulat tanpa ganda (boleh kosong)
+  const o = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const hari = Array.isArray(o.hari) ? Array.from(new Set(o.hari.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))).sort((a, b) => a - b) : [0, 1, 2, 3, 4, 5, 6];
+  return Object.freeze({ on: o.on === true, jam: hfiMenit(o.jam) >= 0 ? o.jam : HFI_JAM0, hari: Object.freeze(hari), nt: o.nt === true, lihat: hftTgl(o.lihat), sembunyi: hftTgl(o.sembunyi) });
+}
+function hfiJatuh(pref, tgl, menit, pola) {   // MURNI: aturan + tanggal lokal + menit lokal + pola hari ini (hftPola, boleh null) -> { due, alasan } beku; alasan: masukan_tak_sah | mati | bukan_hari | belum_jam | disembunyikan | sudah_setor | '' (due)
+  const r = (due, alasan) => Object.freeze({ due, alasan });
+  const k = hftTgl(tgl);
+  if (!k || !Number.isInteger(menit) || menit < 0 || menit > 1439) return r(false, 'masukan_tak_sah');
+  const p = hfiBersih(pref);
+  if (!p.on) return r(false, 'mati');
+  if (!p.hari.includes(hfiHari(k))) return r(false, 'bukan_hari');
+  if (menit < hfiMenit(p.jam)) return r(false, 'belum_jam');
+  if (p.sembunyi === k) return r(false, 'disembunyikan');
+  if (pola && typeof pola === 'object' && pola.tgl === k && Array.isArray(pola.hariIni) && pola.hariIni.length) return r(false, 'sudah_setor');
+  return r(true, '');
+}
+function hfiIsi(pola) {   // MURNI: keluaran hftPola (atau apa pun) -> { judul, isi } beku untuk kartu dan notifikasi; bukan pola sah = isi umum
+  const judul = 'Waktunya hafalan', s = [];
+  if (pola && typeof pola === 'object' && hftTgl(pola.tgl)) {
+    const bi = pola.baru ? hfzInfo(pola.baru.n) : null, si = !bi && pola.selesai ? hfzInfo(pola.selesai) : null;
+    if (bi) s.push('Lanjut ' + bi.latin + ' ayat ' + pola.baru.a); else if (si) s.push(si.latin + ' sudah hafal semua');
+    if (Array.isArray(pola.kemarin) && pola.kemarin.length) s.push('Ulang kemarin: ' + pola.kemarin.length + ' surah');
+    if (Array.isArray(pola.pekan) && pola.pekan.length) s.push('Ulang pekan lalu: ' + pola.pekan.length + ' surah');
+  }
+  return Object.freeze({ judul, isi: s.length ? s.join('. ') + '.' : 'Pilih satu surah dan hafal satu ayat.' });
+}
+function hfiNotif(pref, izin, tgl, due) {   // MURNI: kirim notifikasi sistem? hanya bila due === true, nt aktif, izin 'granted', dan belum dikirim pada tanggal itu
+  const k = hftTgl(tgl); if (!k || due !== true || izin !== 'granted') return false;
+  const p = hfiBersih(pref); return p.nt && p.lihat !== k;
+}
+function hfiLihat(pref, tgl) { const k = hftTgl(tgl), p = hfiBersih(pref); return k ? hfiBersih(Object.assign({}, p, { lihat: k })) : p; }   // MURNI: catat notifikasi terkirim pada tanggal itu; tanggal tak sah = tanpa perubahan
+function hfiSembunyi(pref, tgl) { const k = hftTgl(tgl), p = hfiBersih(pref); return k ? hfiBersih(Object.assign({}, p, { sembunyi: k })) : p; }   // MURNI: sembunyikan kartu pada tanggal itu (besok muncul lagi)
+function hfiUbah(pref, kunci, nilai) {   // MURNI: ubah satu pengaturan -> { ok:true, ubah, pref } atau { ok:false, kode: kunci_tak_sah | nilai_tak_sah | jam_tak_sah | hari_tak_sah } beku; on/nt = boolean; jam = "HH:MM"; hari = bilangan 0..6 yang DIBALIK (ada -> dibuang, tak ada -> ditambah); jam atau hari yang benar-benar berubah mengosongkan lihat dan sembunyi
+  const gagal = kode => Object.freeze({ ok: false, kode }), p = hfiBersih(pref);
+  let n;
+  if (kunci === 'on' || kunci === 'nt') { if (typeof nilai !== 'boolean') return gagal('nilai_tak_sah'); n = Object.assign({}, p); n[kunci] = nilai; }
+  else if (kunci === 'jam') { if (hfiMenit(nilai) < 0) return gagal('jam_tak_sah'); n = Object.assign({}, p, { jam: nilai }); }
+  else if (kunci === 'hari') { if (!Number.isInteger(nilai) || nilai < 0 || nilai > 6) return gagal('hari_tak_sah'); n = Object.assign({}, p, { hari: p.hari.includes(nilai) ? p.hari.filter(d => d !== nilai) : p.hari.concat([nilai]) }); }
+  else return gagal('kunci_tak_sah');
+  const b = hfiBersih(n), ubah = JSON.stringify(b) !== JSON.stringify(p);
+  const t = ubah && (kunci === 'jam' || kunci === 'hari') ? hfiBersih(Object.assign({}, b, { lihat: '', sembunyi: '' })) : b;
+  return Object.freeze({ ok: true, ubah, pref: t });
+}
+function hfiIcs(pref, dari, stamp) {   // MURNI: aturan + tanggal mulai (YYYY-MM-DD) + cap waktu (ms UTC) -> teks berkas kalender (satu acara berulang mingguan + alarm tepat waktu, jam lokal mengambang), atau '' bila hari kosong, tanggal atau cap tak sah, atau hari terpilih pertama jatuh sesudah tahun 2100; aturan on tidak disyaratkan
+  const k = hftTgl(dari), p = hfiBersih(pref);
+  if (!k || !Number.isInteger(stamp) || stamp < 0 || stamp > 4102444800000 || !p.hari.length) return '';
+  let d0 = k; for (let i = 0; i < 7 && !p.hari.includes(hfiHari(d0)); i++) d0 = hftGeser(d0, 1);
+  if (!d0) return '';   // awal jadwal melewati batas tahun 2100 (hftGeser = '')
+  const st = new Date(stamp), p2 = n => String(n).padStart(2, '0'), ds = d0.replace(/-/g, '');
+  const utc = '' + st.getUTCFullYear() + p2(st.getUTCMonth() + 1) + p2(st.getUTCDate()) + 'T' + p2(st.getUTCHours()) + p2(st.getUTCMinutes()) + p2(st.getUTCSeconds()) + 'Z';
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Daily Log//Pengingat hafalan//ID', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', 'UID:dailylog-hafalan@dailylog.local', 'DTSTAMP:' + utc,
+    'DTSTART:' + ds + 'T' + p.jam.replace(':', '') + '00', 'DURATION:PT15M', 'RRULE:FREQ=WEEKLY;BYDAY=' + p.hari.map(x => HFI_HR[x]).join(','),
+    'SUMMARY:Ominia: waktunya hafalan', 'DESCRIPTION:Buka tab Hafalan di Sinaps untuk ulangan hari ini.',
+    'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:Waktunya hafalan', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h6a: Object.freeze({ jam: hfiMenit, hari: hfiHari, bersih: hfiBersih, jatuh: hfiJatuh, isi: hfiIsi, notif: hfiNotif, lihat: hfiLihat, sembunyi: hfiSembunyi, ubah: hfiUbah, ics: hfiIcs, jam0: HFI_JAM0 }) }));
+/* ===== OTH-6h6a-end ===== */
+/* ===== OTH-6h6b-begin (26 Nov 2026): Sinaps > Hafalan, H6-2a = TEMPAT SIMPAN pengingat harian `dailylog:hafalan-ing:v1` (pola OTH-6h5b; TANPA tampilan; cadangan/impor/sinkron = H6-2b). Bentuk { v:1, pref:{ on, jam, hari, nt, lihat, sembunyi }, u } (isi `pref` = hfiBersih, H6-1). Satu rekaman: tiap perubahan (pengaturan, catatan notifikasi terkirim, kartu disembunyikan) menaikkan `u` toko; saat digabung, `u` yang lebih besar menang utuh (H6-2b). Data dari versi lebih baru = DIBLOK (tidak ditulis). Muat yang kehabisan waktu = BELUM siap (bukan dianggap kosong, supaya pengaturan tersimpan tidak tertimpa). `u` yang baru selalu lebih besar daripada `u` lama walau jam perangkat mundur. Tanpa perubahan isi = tidak menulis. "Hapus semua data" ikut mengembalikan ke bawaan (mati). Membalik: hapus blok ini (dan blok OTH-6h6c bila ada). ===== */
+const HIS_KEY = 'dailylog:hafalan-ing:v1', HIS_V = 1, HIS_WAIT = 4000;
+const hisObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+function hisClean(raw) {   // MURNI: masukan apa pun -> { data:{v,pref,u}, buang, catatan } beku; tidak melempar, tidak mengubah masukan; buang = isian yang ada tetapi tidak sah (pref bukan objek = 1)
+  const o = hisObj(raw) ? raw : null, catatan = [];
+  if (raw !== null && raw !== undefined && !o) catatan.push('bukan_objek');
+  if (o && typeof o.v === 'number' && o.v > HIS_V) catatan.push('versi_baru');
+  const p = o && hisObj(o.pref) ? o.pref : null; let buang = o && o.pref !== undefined && o.pref !== null && !p ? 1 : 0;
+  if (p) {
+    if (p.on !== undefined && typeof p.on !== 'boolean') buang++;
+    if (p.nt !== undefined && typeof p.nt !== 'boolean') buang++;
+    if (p.jam !== undefined && hfiMenit(p.jam) < 0) buang++;
+    if (p.hari !== undefined && (!Array.isArray(p.hari) || p.hari.some(d => !Number.isInteger(d) || d < 0 || d > 6))) buang++;
+    if (p.lihat !== undefined && p.lihat !== '' && !hftTgl(p.lihat)) buang++;
+    if (p.sembunyi !== undefined && p.sembunyi !== '' && !hftTgl(p.sembunyi)) buang++;
+  }
+  return Object.freeze({ data: Object.freeze({ v: HIS_V, pref: hfiBersih(p), u: o && hctWaktuSah(o.u) ? o.u : 0 }), buang, catatan: Object.freeze(catatan) });
+}
+const HIS = { ready: false, loading: false, p: null, gen: 0, blocked: false, catatan: [], data: hisClean(null).data };   // gen naik tiap "Hapus semua data": hasil muat yang datang terlambat dibuang
+STORES.hafalanIng = { key: HIS_KEY, get: () => HIS.data }; dirty.hafalanIng = false;
+function hisLoad0() {
+  const g = HIS.gen; HIS.loading = true;
+  const lama = new Promise(r => setTimeout(() => r(undefined), HIS_WAIT));
+  return Promise.race([store.load(HIS_KEY), lama]).then(raw => {
+    if (g !== HIS.gen) return;
+    if (raw === undefined) { HIS.p = null; return; }   // waktu habis: BELUM siap
+    const r = hisClean(raw); HIS.data = r.data; HIS.catatan = r.catatan.slice(); HIS.blocked = r.catatan.indexOf('versi_baru') >= 0; HIS.ready = true;
+  }).catch(() => { if (g === HIS.gen) HIS.p = null; }).then(() => { if (g === HIS.gen) HIS.loading = false; });
+}
+function hisLoad() { if (!HIS.p) HIS.p = hisLoad0(); return HIS.p; }
+function hisPasang(pref, w) { HIS.data = Object.freeze({ v: HIS_V, pref, u: Math.min(HCT_WAKTU, Math.max(w, HIS.data.u + 1)) }); dirty.hafalanIng = true; queueSave('hafalanIng'); }
+async function hisKerja(kerja, now) {   // -> { ok:true, ubah, pref } atau { ok:false, kode: belum_siap | versi_baru | waktu_tak_sah | kode dari kerja }; menulis HANYA bila isi berubah
+  await hisLoad();
+  const gagal = kode => Object.freeze({ ok: false, kode });
+  if (!HIS.ready) return gagal('belum_siap');
+  if (HIS.blocked) return gagal('versi_baru');
+  const w = now === undefined ? Date.now() : now;
+  if (!hctWaktuSah(w)) return gagal('waktu_tak_sah');
+  const r = kerja(HIS.data.pref);
+  if (r.ok && r.ubah) hisPasang(r.pref, w);
+  return r;
+}
+function hisUbah(kunci, nilai, now) { return hisKerja(p => hfiUbah(p, kunci, nilai), now); }
+function hisTanda(fn, tgl, now) { return hisKerja(p => { if (!hftTgl(tgl)) return Object.freeze({ ok: false, kode: 'tanggal_tak_sah' }); const n = fn(p, tgl); return Object.freeze({ ok: true, ubah: JSON.stringify(n) !== JSON.stringify(p), pref: n }); }, now); }
+function hisLihat(tgl, now) { return hisTanda(hfiLihat, tgl, now); }
+function hisSembunyi(tgl, now) { return hisTanda(hfiSembunyi, tgl, now); }
+function hisState() { return Object.freeze({ ready: HIS.ready, loading: HIS.loading, blocked: HIS.blocked, dirty: dirty.hafalanIng, catatan: HIS.catatan.slice(), u: HIS.data.u, on: HIS.data.pref.on }); }
+function hisWipe() { HIS.gen++; HIS.data = hisClean(null).data; HIS.blocked = false; HIS.catatan = []; HIS.ready = true; HIS.loading = false; HIS.p = Promise.resolve(); }   // dipanggil "Hapus semua data": sesudahnya flush menulis data bawaan
+{ const baseHisWipe = odWipe; odWipe = function () { hisWipe(); return baseHisWipe.apply(this, arguments); }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h6b: Object.freeze({ key: HIS_KEY, clean: hisClean, load: hisLoad, get: () => HIS.data, ubah: hisUbah, lihat: hisLihat, sembunyi: hisSembunyi, state: hisState }) }));
+/* ===== OTH-6h6b-end ===== */
+/* ===== OTH-6h6c-begin (26 Nov 2026): Sinaps > Hafalan, H6-2b = pengaturan PENGINGAT harian (H6-2a, `dailylog:hafalan-ing:v1`) IKUT cadangan JSON dan impor (`extra.hafalanIng`) dan jalur SINKRON yang sama (pola OTH-6h4c/6h5c). hisSnap = salinan bersih beku untuk cadangan, atau null bila pengaturan belum pernah diubah (`u` = 0). hisMergeIn = gabung MURNI untuk SATU rekaman: rekaman dengan `u` lebih besar menang SELURUHNYA (tidak digabung per isian); `u` sama dan isi beda = isi yang teksnya lebih besar menang (supaya dua perangkat konvergen dan hasilnya sama di kedua arah); rekaman file tanpa `u` (0) tidak pernah menang. Pengaturan lokal dari versi lebih baru (`HIS.blocked`) tidak diekspor dan tidak ditimpa. exMergeIng dipanggil exMerge (apply=false hanya menghitung). Toko ini ikut `exReady`/`exEnsure` (impor menunggu sampai pengaturan selesai dimuat). Membalik: hapus blok ini dan sambungannya di app/001 (patch_oth6h6c.py). ===== */
+function hisSnap(data) { const d = hisClean(data).data; return d.u > 0 ? d : null; }   // MURNI: data apa pun -> { v, pref, u } bersih beku, atau null bila belum pernah diubah
+function hisMergeIn(cur, raw) {   // MURNI: -> { data, pakai, tak, baru, ubah } beku; pakai = 1 bila isi file dipakai menggantikan isi lokal (isi beda); tak = isian file tidak sah (diganti bawaan); baru = file dari versi lebih baru (isian sah tetap dibaca); ubah = data hasil berbeda dari lokal (termasuk hanya `u` yang maju)
+  const c = hisClean(cur).data, inc = hisClean(raw), m = inc.data, jc = JSON.stringify(c.pref), jm = JSON.stringify(m.pref);
+  const menang = m.u > 0 && (m.u > c.u || (m.u === c.u && jm > jc));
+  const data = menang ? m : c;
+  return Object.freeze({ data, pakai: menang && jm !== jc ? 1 : 0, tak: inc.buang, baru: inc.catatan.indexOf('versi_baru') >= 0, ubah: menang });
+}
+function hisSnapOut() { return HIS.blocked ? null : hisSnap(HIS.data); }   // pengaturan lokal dari versi lebih baru: tidak diekspor
+function exMergeIng(src, r, apply) {   // dipanggil exMerge
+  r.exAdded = r.exAdded || 0; r.exSame = r.exSame || 0;
+  if (!src || typeof src !== 'object' || !src.hafalanIng) return;
+  if (HIS.blocked) { r.hiBlok = 1; return; }   // pengaturan lokal dari versi lebih baru: tidak ditimpa
+  const m = hisMergeIn(HIS.data, src.hafalanIng);
+  if (m.pakai) { r.hiPakai = (r.hiPakai || 0) + 1; r.hiTak = (r.hiTak || 0) + m.tak; r.exAdded++; } else r.exSame++;
+  if (apply && m.ubah) { HIS.data = m.data; dirty.hafalanIng = true; queueSave('hafalanIng'); }   // `u` ikut maju walau isi sama, supaya dua perangkat konvergen
+}
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h6c: Object.freeze({ snap: hisSnap, mergeIn: hisMergeIn, snapOut: hisSnapOut, exMerge: exMergeIng }) }));
+/* ===== OTH-6h6c-end ===== */
+/* ===== OTH-6h6d-begin (26 Nov 2026): Sinaps > Hafalan, H6-3-1 = TAMPILAN kartu PENGATURAN pengingat harian (H6-1 logika + H6-2 simpanan). Kartu SENDIRI (`#hpgBody`) tepat DI BAWAH kartu "Ulangan hari ini" dan di atas Ruang hafal: sakelar aktif/mati, isian jam, tujuh tombol hari (Senin dulu), satu kalimat ringkasan. HANYA aktif/jam/hari; notifikasi, kartu jatuh tempo, dan berkas kalender = H6-3-2 dan H6-3-3. KEPUTUSAN PEMILIK (26 Nov 2026): TIDAK ada kartu pengingat di Beranda. Kartu TIDAK tampil bila pengaturan belum siap atau berasal dari versi lebih baru. Menulis HANYA lewat DL.oth6h6b.ubah (H6-2a). Membalik: hapus blok ini dan blok CSS OTH-6h6d-css. ===== */
+const HPG_NM = Object.freeze(['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']), HPG_SG = Object.freeze(['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']), HPG_URUT = Object.freeze([1, 2, 3, 4, 5, 6, 0]);
+function hpgRingkas(pref) {   // MURNI: pengaturan apa pun -> satu kalimat ringkas (hanya menyebut pengaturan, bukan perilaku)
+  const p = hfiBersih(pref), jam = p.jam.replace(':', '.');
+  if (!p.on) return 'Mati. Nyalakan untuk memilih jam dan hari.';
+  if (!p.hari.length) return 'Belum ada hari terpilih.';
+  if (p.hari.length === 7) return 'Setiap hari pukul ' + jam + '.';
+  const n = HPG_URUT.filter(d => p.hari.includes(d)).map(d => HPG_NM[d]);
+  return (n.length > 1 ? n.slice(0, -1).join(', ') + ' dan ' + n[n.length - 1] : n[0]) + ' pukul ' + jam + '.';
+}
+function hpgHtml(pref) {   // MURNI: pengaturan apa pun -> teks kartu (selalu kartu sah; semua teks lewat esc())
+  const p = hfiBersih(pref);
+  let x = '<div class="hpg-set"><span id="hpgOnL">Nyalakan pengingat</span><button class="hpg-sw" type="button" role="switch" aria-checked="' + p.on + '" aria-labelledby="hpgOnL" data-q="hpgOn" data-fk="hpg-on"></button></div>';
+  if (p.on) {
+    x += '<div class="hpg-set"><label for="hpgJam">Jam</label><input class="txt hpg-jam" type="time" id="hpgJam" data-fk="hpg-jam" required value="' + esc(p.jam) + '"></div>';
+    x += '<div class="hpg-hr" role="group" aria-label="Hari pengingat">' + HPG_URUT.map(d => '<button class="hpg-hd" type="button" data-q="hpgHari" data-d="' + d + '" data-fk="hpg-d' + d + '" aria-pressed="' + p.hari.includes(d) + '" aria-label="' + HPG_NM[d] + '">' + HPG_SG[d] + '</button>').join('') + '</div>';
+  }
+  x += '<p class="nw-fine" id="hpgRk">' + esc(hpgRingkas(p)) + '</p>';
+  return '<section class="nw-card hfv-card hpg-card" id="hpgBody" aria-label="Pengingat harian"><div class="nw-hd"><h3>Pengingat harian</h3></div>' + x + '</section>';
+}
+const HPG = { sig: '', muat: false };   // sig = teks kartu yang terakhir dipasang
+function hpgSiap() { return HIS.ready && !HIS.blocked; }
+function hpgOrder() {   // kartu pengaturan selalu SESUDAH kartu "Ulangan hari ini" (yang bisa terpasang belakangan, sesudah catatan dimuat)
+  const w = $('#hfwBody'), o = $('#hpgBody');
+  if (w && o && (w.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_PRECEDING)) w.insertAdjacentElement('afterend', o);
+}
+function hpgApply(paksa) {   // pasang/perbarui/buang kartu di tempat; hanya di tab Hafalan dan bila kartu Ruang hafal ada; tidak melempar; fokus tombol dipulihkan
+  try {
+    if (!hfvOn()) return;
+    const o = $('#hpgBody'), r = $('#hfrBody'); if (!r) return;
+    if (!hpgSiap()) { if (o) o.remove(); HPG.sig = ''; return; }
+    const h = hpgHtml(HIS.data.pref);
+    if (o && HPG.sig === h && !paksa) { hpgOrder(); return; }
+    const ae = document.activeElement, fk = o && ae && o.contains(ae) && ae.dataset ? ae.dataset.fk : null;
+    HPG.sig = h; if (o) o.outerHTML = h; else r.insertAdjacentHTML('beforebegin', h);
+    hpgOrder();
+    if (fk) { const e = [...document.querySelectorAll('#hpgBody [data-fk]')].find(x => x.dataset.fk === fk); if (e) e.focus(); }
+  } catch (e) { /* abaikan */ }
+}
+function hpgMuat() {   // pengaturan belum siap: muat lalu pasang (sekali per pemasangan; waktu habis = tidak ada kartu)
+  if (HPG.muat || HIS.ready) return; HPG.muat = true;
+  hisLoad().then(() => { HPG.muat = false; hpgApply(); }, () => { HPG.muat = false; });
+}
+async function hpgUbah(kunci, nilai) {   // tulis lewat H6-2a; gagal = pesan singkat; kartu digambar ulang dari simpanan (isian yang tak sah kembali ke nilai tersimpan)
+  let r; try { r = await hisUbah(kunci, nilai); } catch (e) { r = { ok: false, kode: 'galat' }; }
+  if (!r.ok) toast(r.kode === 'jam_tak_sah' ? 'Jam tidak sah. Isi jam dan menit.' : 'Pengaturan pengingat belum bisa disimpan.');
+  hpgApply(true);
+}
+QACT.hpgOn = () => { if (hpgSiap()) hpgUbah('on', !HIS.data.pref.on); };
+QACT.hpgHari = el => { const d = Number(el && el.dataset ? el.dataset.d : NaN); if (hpgSiap() && Number.isInteger(d)) hpgUbah('hari', d); };
+document.addEventListener('change', ev => { const t = ev.target; if (t && t.id === 'hpgJam' && hpgSiap()) hpgUbah('jam', t.value); });
+{ const b = hfwApply; hfwApply = function () { b.apply(this, arguments); hpgOrder(); }; }
+{ const b = hfrMount; hfrMount = function () { const r = b.apply(this, arguments); try { document.querySelectorAll('#hpgBody').forEach(x => x.remove()); HPG.sig = ''; hpgApply(); hpgMuat(); } catch (e) { /* abaikan */ } return r; }; }
+{ const b = hfrDraw; hfrDraw = function () { b.apply(this, arguments); hpgApply(); }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h6d: Object.freeze({ ringkas: hpgRingkas, html: hpgHtml, apply: hpgApply, urut: HPG_URUT }) }));
+/* ===== OTH-6h6d-end ===== */
+/* ===== OTH-6h6e-begin (26 Nov 2026): Sinaps > Hafalan, H6-3-2 = kartu JATUH TEMPO + sakelar NOTIFIKASI (nt) + pemeriksa per menit. Kartu `#hpjBody` (judul + isi dari hfiIsi, tombol "Sembunyikan hari ini") tampil DI ATAS kartu "Ulangan hari ini" HANYA di tab Hafalan dan HANYA bila hfiJatuh = due (pengingat aktif, hari terpilih, jam lewat, tidak disembunyikan, belum ada setoran hari ini; catatan hafal/tanggal harus sudah siap). Sakelar "Notifikasi saat aplikasi terbuka" (hanya bila pengingat aktif) meminta izin SAAT diketuk; izin tidak diberikan = sakelar tetap mati. Pemeriksa: 2,5 dtk sesudah aplikasi dibuka memuat pengaturan, lalu tiap 60 dtk dan saat aplikasi kembali tampak; bila due + nt + izin granted + belum dikirim hari itu: LEBIH DULU mencatat `lihat` lewat hisLihat (satu-satunya yang menang bila dua pemeriksaan bersamaan), BARU mengirim (service worker dulu, lalu new Notification: pola ibxRmNotify). Kirim gagal = tidak diulang hari itu (tidak ada putaran spam). TIDAK ada kartu di Beranda (keputusan pemilik). Aplikasi tertutup = tidak ada bunyi (alarm sungguhan = berkas kalender, H6-3-3). Membalik: hapus blok ini dan blok CSS OTH-6h6e-css. ===== */
+const HPJ = { sig: '', tmr: 0, muat: false };
+function hpnIzin() { return typeof Notification === 'undefined' ? 'unsupported' : String(Notification.permission || 'default'); }
+function hpjSkr(now) { const t = Number.isFinite(now) ? now : Date.now(), d = new Date(t); return { t, tgl: ymd(d), menit: d.getHours() * 60 + d.getMinutes() }; }
+function hpjHitung(now) {   // pengaturan + catatan sudah siap -> { due, alasan, pola }; belum siap atau versi lebih baru = due false, alasan belum_siap
+  const s = hpjSkr(now);
+  if (!hpgSiap() || !HFN.ready || !HTS.ready || HFN.blocked || HTS.blocked) return Object.freeze({ due: false, alasan: 'belum_siap', pola: null });
+  const pola = hftPola(HFN.data.hafal, HTS.data.tgl, s.tgl); if (!pola) return Object.freeze({ due: false, alasan: 'belum_siap', pola: null });
+  const j = hfiJatuh(HIS.data.pref, s.tgl, s.menit, pola);
+  return Object.freeze({ due: j.due, alasan: j.alasan, pola });
+}
+function hpjHtml(pola) {   // MURNI: pola (atau apa pun) -> teks kartu jatuh tempo; semua teks lewat esc()
+  const s = hfiIsi(pola);
+  return '<section class="nw-card hfv-card hpj-card" id="hpjBody" aria-label="Pengingat hafalan"><div class="nw-hd"><h3>' + esc(s.judul) + '</h3></div><p class="nw-p">' + esc(s.isi) + '</p><button class="btn sm" type="button" data-q="hpjSembunyi" data-fk="hpj-sb">Sembunyikan hari ini</button></section>';
+}
+function hpjOrder() {   // kartu jatuh tempo selalu yang PERTAMA di antara kartu Ulangan / Pengaturan / Ruang hafal
+  const j = $('#hpjBody'), f = $('#hfwBody') || $('#hpgBody') || $('#hfrBody');
+  if (j && f && (j.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_PRECEDING)) f.insertAdjacentElement('beforebegin', j);
+}
+function hpjApply(now) {   // pasang/perbarui/buang kartu di tempat; hanya di tab Hafalan dan bila kartu Ruang hafal ada; tidak melempar
+  try {
+    if (!hfvOn()) return;
+    const o = $('#hpjBody'), r = $('#hfrBody'); if (!r) return;
+    const h = hpjHitung(now);
+    if (!h.due) { if (o) o.remove(); HPJ.sig = ''; return; }
+    const x = hpjHtml(h.pola);
+    if (o && HPJ.sig === x) { hpjOrder(); return; }
+    HPJ.sig = x; if (o) o.outerHTML = x; else r.insertAdjacentHTML('beforebegin', x);
+    hpjOrder();
+  } catch (e) { /* abaikan */ }
+}
+function hpjKirim(judul, isi, tag) {   // service worker dulu (peramban HP menolak new Notification), lalu new Notification; tidak melempar
+  const fb = () => { try { new Notification(judul, { body: isi, tag }); } catch (e) { /* abaikan */ } };
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) { navigator.serviceWorker.getRegistration().then(r => { if (r && r.showNotification) return r.showNotification(judul, { body: isi, tag }); fb(); }).catch(fb); return; }
+  } catch (e) { /* lanjut */ }
+  fb();
+}
+async function hpjCek(now) {   // dipanggil pemeriksa, saat aplikasi kembali tampak, dan sesudah pengaturan berubah; hanya memuat catatan bila pengingat aktif
+  try {
+    if (!hpgSiap()) return;
+    if (HIS.data.pref.on && (!HFN.ready || !HTS.ready) && !HPJ.muat) { HPJ.muat = true; try { await Promise.all([hfnLoad(), htsLoad()]); } finally { HPJ.muat = false; } }
+    hpjApply(now);
+    const h = hpjHitung(now); if (!h.due) return;
+    const s = hpjSkr(now);
+    if (!hfiNotif(HIS.data.pref, hpnIzin(), s.tgl, true)) return;
+    const r = await hisLihat(s.tgl);   // catat DULU: hanya pemanggil yang benar-benar mengubah catatan yang mengirim
+    if (!r.ok || !r.ubah) return;
+    const i = hfiIsi(h.pola); hpjKirim(i.judul, i.isi, 'hafalan-' + s.tgl);
+  } catch (e) { /* abaikan */ }
+}
+function hpjMulai() { if (HPJ.tmr) return; HPJ.tmr = setInterval(() => { hpjCek(); }, 60000); }
+QACT.hpjSembunyi = async () => { let r; try { r = await hisSembunyi(hpjSkr().tgl); } catch (e) { r = { ok: false }; } if (!r.ok) toast('Belum bisa disembunyikan.'); hpjApply(); };
+QACT.hpgNt = async () => {   // nyalakan = minta izin SAAT diketuk; izin tidak diberikan / tidak didukung = tetap mati
+  if (!hpgSiap()) return;
+  const mau = !HIS.data.pref.nt;
+  if (mau) {
+    let iz = hpnIzin();
+    if (iz === 'unsupported') { toast('Peramban ini tidak mendukung notifikasi.'); hpgApply(true); return; }
+    if (iz !== 'granted') { try { iz = String(await Notification.requestPermission()); } catch (e) { iz = 'denied'; } }
+    if (iz !== 'granted') { toast('Izin notifikasi tidak diberikan.'); hpgApply(true); return; }
+  }
+  hpgUbah('nt', mau);
+};
+{ const b = hpgHtml; hpgHtml = function (pref) {   // tambah baris sakelar notifikasi di kartu pengaturan hanya bila pengingat aktif
+  const h = b.apply(this, arguments), p = hfiBersih(pref); if (!p.on) return h;
+  const iz = hpnIzin(), cat = iz === 'unsupported' ? 'Peramban ini tidak mendukung notifikasi.' : iz === 'denied' ? 'Izin notifikasi diblokir di pengaturan peramban.' : '';
+  const row = '<div class="hpg-set"><span id="hpgNtL">Notifikasi saat aplikasi terbuka</span><button class="hpg-sw" type="button" role="switch" aria-checked="' + (p.nt && iz === 'granted') + '" aria-labelledby="hpgNtL" data-q="hpgNt" data-fk="hpg-nt"></button></div>' + (cat ? '<p class="nw-fine">' + cat + '</p>' : '');
+  const M = '<p class="nw-fine" id="hpgRk">'; const i = h.indexOf(M); return i < 0 ? h : h.slice(0, i) + row + h.slice(i);
+}; }
+{ const b = hpgApply; hpgApply = function () { b.apply(this, arguments); hpjApply(); }; }
+{ const b = hpgOrder; hpgOrder = function () { b.apply(this, arguments); hpjOrder(); }; }
+{ const b = hpgUbah; hpgUbah = async function () { await b.apply(this, arguments); hpjCek(); }; }
+{ const b = hfrMount; hfrMount = function () { const r = b.apply(this, arguments); try { document.querySelectorAll('#hpjBody').forEach(x => x.remove()); HPJ.sig = ''; hpjApply(); } catch (e) { /* abaikan */ } return r; }; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) hpjCek(); });
+setTimeout(() => { hisLoad().then(() => { hpjMulai(); hpjCek(); }, () => {}); }, 2500);
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h6e: Object.freeze({ hitung: hpjHitung, html: hpjHtml, apply: hpjApply, cek: hpjCek, izin: hpnIzin }) }));
+/* ===== OTH-6h6e-end ===== */
+/* ===== OTH-6h6f-begin (27 Nov 2026): Sinaps > Hafalan, H6-3-3 = tombol UNDUH BERKAS KALENDER (.ics) di kartu Pengingat harian. Tombol tampil HANYA bila pengingat aktif DAN ada hari terpilih; isi berkas = hfiIcs (H6-1) mulai tanggal lokal hari ini; unduh lewat download() yang sudah dipakai kalender Ibadah dan jam istirahat. Tidak menulis simpanan apa pun. BATAS: aplikasi tidak tahu apakah berkas dibuka atau diimpor, dan tidak mengubah acara lama di kalender (karena itu teksnya menyuruh menghapus acara lama sebelum mengimpor ulang). Membalik: hapus blok ini dan blok CSS OTH-6h6f-css. ===== */
+const HPK_NAMA = 'pengingat-hafalan.ics';
+function hpkBerkas(pref, now) {   // MURNI: aturan + waktu (ms UTC) -> { nama, teks } beku, atau null (mati, tanpa hari, waktu tak sah); tidak melempar
+  const p = hfiBersih(pref);
+  if (!p.on || !Number.isFinite(now) || now < 0 || now > 4102444800000) return null;
+  const t = Math.floor(now), teks = hfiIcs(p, ymd(new Date(t)), t);
+  return teks ? Object.freeze({ nama: HPK_NAMA, teks }) : null;
+}
+QACT.hpgIcs = () => {
+  const b = hpgSiap() ? hpkBerkas(HIS.data.pref, Date.now()) : null;
+  if (!b) { toast('Berkas kalender belum bisa dibuat.'); return; }
+  download(b.nama, b.teks, 'text/calendar;charset=utf-8');   // bukan cadangan: tidak memanggil markBackup
+};
+{ const b = hpgHtml; hpgHtml = function (pref) {   // tombol + satu keterangan di bawah ringkasan, hanya bila ada yang bisa dijadwalkan
+  const h = b.apply(this, arguments), p = hfiBersih(pref); if (!p.on || !p.hari.length) return h;
+  const x = '<div class="hpg-ics"><button class="btn sm" type="button" data-q="hpgIcs" data-fk="hpg-ics">Unduh pengingat kalender (.ics)</button><p class="nw-fine">Untuk alarm saat aplikasi tertutup: buka berkas ini dengan aplikasi Kalender, lalu pastikan pengingat acaranya aktif. Bila jam atau hari diubah, hapus acara lama dan unduh lagi.</p></div>';
+  const M = '</section>', i = h.lastIndexOf(M); return i < 0 ? h : h.slice(0, i) + x + h.slice(i);
+}; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h6f: Object.freeze({ berkas: hpkBerkas, html: p => hpgHtml(p), nama: HPK_NAMA }) }));
+/* ===== OTH-6h6f-end ===== */
+/* ===== OTH-6h7a-begin (27 Nov 2026): Sinaps > Hafalan, H7b-1 = TAJWID, LOGIKA MURNI (TANPA tampilan, TANPA tombol, TANPA pemuatan data ke build; data dan tampilan = H7b-2). Bentuk data RINGKAS (dibuat `alat/h7_ringkas.py` dari cpfair/quran-tajweed): `{ rules:[nama aturan], h:"7 karakter basis-36 per ayat = hash FNV-1a 32 bit teks ayat TANPA basmalah", a:"anotasi per ayat dipisah |; tiap anotasi aturan,selisihMulai,panjang (basis-36; selisihMulai dihitung dari AKHIR anotasi sebelumnya dan boleh negatif)" }` untuk 6236 ayat urutan mushaf; indeks anotasi SUDAH digeser ke teks tanpa basmalah oleh pembuat data (anotasi di dalam basmalah dibuang). Isi: b36, fnv, hash, urai (data ringkas -> ayat + anotasi beku, ditolak seluruhnya bila ada yang rusak), no (surah, ayat -> indeks), segmen (panjang teks + anotasi tumpang tindih -> ruas berurutan tanpa celah dan tanpa tumpang tindih), aman (PENGAMAN: ruas HANYA bila teks yang diberikan sama dengan teks acuan menurut hash dan tak ada rentang melewati teks; selain itu ok:false + kode, artinya TANPA warna). Fungsi menerima masukan berbentuk JSON atau sampah JSON tanpa melempar; masukan MUSUH di luar JSON (Proxy atau getter yang melempar) BISA melempar, tidak terjangkau dari aplikasi (koreksi H7b-2 atas temuan H7b-1b); tidak mengubah masukan; mengembalikan objek beku. Hash dihitung atas unit UTF-16 teks apa adanya (tanpa normalisasi). Membalik: hapus blok ini. ===== */
+const TJW_AYAT = 6236, TJW_PANJANG = 4000, TJW_ATURAN = 64, TJW_ANOT = 100000;
+const tjwCum = (() => { const c = [0]; for (let i = 0; i < 114; i++) c.push(c[i] + QR_SURAH[i][2]); return c; })();   // jumlah ayat sebelum surah k+1
+function tjwB36(s) {   // MURNI: basis-36 huruf kecil, minus opsional, 1 sampai 6 karakter -> bilangan bulat, selain itu null
+  if (typeof s !== 'string' || !/^-?[0-9a-z]{1,6}$/.test(s)) return null;
+  const n = parseInt(s, 36);
+  return Number.isInteger(n) ? (n === 0 ? 0 : n) : null;
+}
+function tjwFnv(s) {   // MURNI: FNV-1a 32 bit atas unit UTF-16 -> 0..4294967295; bukan teks = -1
+  if (typeof s !== 'string') return -1;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}
+function tjwHash(s) { const h = tjwFnv(s); return h < 0 ? '' : h.toString(36).padStart(7, '0'); }   // MURNI: bentuk 7 karakter yang dipakai di data
+function tjwUrai(data) {   // MURNI: data ringkas -> { ok:true, aturan, ayat:[{h, an:[[aturan,mulai,akhir)]}], jumlah, anotasi } beku; ada satu saja yang rusak = { ok:false, kode }
+  const gagal = kode => Object.freeze({ ok: false, kode });
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) return gagal('data_bukan_objek');
+  const ar = data.rules, hs = data.h, as = data.a;
+  if (!Array.isArray(ar) || ar.length < 1 || ar.length > TJW_ATURAN) return gagal('aturan_tak_sah');
+  const ada = new Set();
+  for (const x of ar) { if (typeof x !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(x) || ada.has(x)) return gagal('aturan_tak_sah'); ada.add(x); }
+  if (typeof hs !== 'string' || hs.length !== TJW_AYAT * 7 || !/^[0-9a-z]+$/.test(hs)) return gagal('hash_tak_sah');
+  if (typeof as !== 'string') return gagal('anotasi_tak_sah');
+  const baris = as.split('|');
+  if (baris.length !== TJW_AYAT) return gagal('jumlah_ayat');
+  const ayat = []; let total = 0;
+  for (let i = 0; i < TJW_AYAT; i++) {
+    const h = parseInt(hs.substr(i * 7, 7), 36), an = [];
+    if (!(h >= 0 && h <= 0xffffffff)) return gagal('hash_tak_sah');
+    if (baris[i] !== '') {
+      let prev = 0;
+      for (const tk of baris[i].split(';')) {
+        const p = tk.split(',');
+        if (p.length !== 3) return gagal('anotasi_tak_sah');
+        const r = tjwB36(p[0]), ds = tjwB36(p[1]), ln = tjwB36(p[2]);
+        if (r === null || ds === null || ln === null || r < 0 || r >= ar.length || ln < 1) return gagal('anotasi_tak_sah');
+        const s = prev + ds, e = s + ln;
+        if (s < 0 || e > TJW_PANJANG) return gagal('rentang_tak_sah');
+        an.push(Object.freeze([r, s, e])); prev = e;
+        if (++total > TJW_ANOT) return gagal('terlalu_banyak');
+      }
+    }
+    ayat.push(Object.freeze({ h, an: Object.freeze(an) }));
+  }
+  return Object.freeze({ ok: true, aturan: Object.freeze(ar.slice()), ayat: Object.freeze(ayat), jumlah: TJW_AYAT, anotasi: total });
+}
+function tjwNo(n, a) {   // MURNI: (surah, ayat) -> indeks 0..6235 menurut urutan mushaf, selain itu -1
+  const k = hfzNo(n), v = hfhAyat(n, a);
+  return k && v ? tjwCum[k - 1] + v - 1 : -1;
+}
+function tjwSegmen(len, an) {   // MURNI: panjang teks + anotasi [aturan,mulai,akhir) -> ruas {s,e,r} berurutan yang menutup 0..len tanpa celah dan tanpa tumpang tindih; r = aturan yang aktif di ruas itu (naik, tanpa ganda, kosong bila tak ada); ruas bersebelahan dengan r sama digabung; rentang dipotong ke 0..len, rentang kosong atau rusak diabaikan
+  const L = Number.isInteger(len) && len > 0 && len <= TJW_PANJANG ? len : 0;
+  if (!L) return Object.freeze([]);
+  const R = [], B = new Set([0, L]);
+  (Array.isArray(an) ? an : []).forEach(x => {
+    if (!Array.isArray(x) || !Number.isInteger(x[0]) || x[0] < 0 || !Number.isInteger(x[1]) || !Number.isInteger(x[2])) return;
+    const s = Math.max(0, x[1]), e = Math.min(L, x[2]);
+    if (s < e) { R.push([x[0], s, e]); B.add(s); B.add(e); }
+  });
+  const P = Array.from(B).sort((x, y) => x - y), out = [];
+  for (let i = 0; i + 1 < P.length; i++) {
+    const s = P[i], e = P[i + 1], r = [];
+    R.forEach(x => { if (x[1] <= s && x[2] >= e && r.indexOf(x[0]) < 0) r.push(x[0]); });
+    r.sort((x, y) => x - y);
+    const l = out[out.length - 1];
+    if (l && l.r.join() === r.join()) out[out.length - 1] = Object.freeze({ s: l.s, e, r: l.r });
+    else out.push(Object.freeze({ s, e, r: Object.freeze(r) }));
+  }
+  return Object.freeze(out);
+}
+function tjwAman(n, a, teks, ur) {   // MURNI: PENGAMAN pewarnaan: { ok:true, ruas, n } hanya bila data sah, ayat sah, teks = teks acuan (hash FNV-1a) dan tak ada rentang melewati teks; selain itu { ok:false, kode } = TANPA warna
+  const gagal = kode => Object.freeze({ ok: false, kode });
+  if (!ur || ur.ok !== true || !Array.isArray(ur.ayat) || ur.ayat.length !== TJW_AYAT) return gagal('data_tak_sah');
+  const i = tjwNo(n, a);
+  if (i < 0) return gagal('ayat_tak_sah');
+  if (typeof teks !== 'string') return gagal('teks_bukan_teks');
+  if (!teks) return gagal('teks_kosong');
+  if (teks.length > TJW_PANJANG) return gagal('teks_terlalu_panjang');
+  const e = ur.ayat[i];
+  if (!e || !Array.isArray(e.an) || tjwFnv(teks) !== e.h) return gagal('teks_beda');
+  if (e.an.some(x => x[2] > teks.length)) return gagal('rentang_lewat');
+  return Object.freeze({ ok: true, ruas: tjwSegmen(teks.length, e.an), n: e.an.length });
+}
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h7a: Object.freeze({ b36: tjwB36, fnv: tjwFnv, hash: tjwHash, urai: tjwUrai, no: tjwNo, segmen: tjwSegmen, aman: tjwAman, maks: Object.freeze({ ayat: TJW_AYAT, panjang: TJW_PANJANG, aturan: TJW_ATURAN, anotasi: TJW_ANOT }) }) }));
+/* ===== OTH-6h7a-end ===== */
+/* ===== OTH-6h7b-begin (27 Nov 2026): Sinaps > Hafalan, Ruang hafal, H7b-2 = TAJWID DI LAYAR (pilihan A: teks acuan Tanzil 1.0.2 DIBUNDEL, warna dari cpfair/quran-tajweed; keduanya satu pasangan, diperiksa saat dimuat). Data = berkas `data-tajwid.js` (tiga potongan di bawah): TJW_LIC (blok hak cipta Tanzil apa adanya), TJW_RINGKAS (bentuk ringkas H7b-1 + checksum `c`), TJW_TEKS (6236 teks ayat tanpa basmalah). Satu berkas daily-log.html: data tertanam, siap saat boot; dist: data TIDAK dimuat saat boot, `<script src=\"data-tajwid.js\">` dimuat sekali saat tombol tajwid pertama kali diketuk (pola TKPI 3d-1a); gagal jaringan = pesan jujur dan boleh dicoba lagi paling cepat 5 dtk kemudian; data RUSAK (checksum, bentuk, atau hash teks salah) = ditolak seluruhnya dan tidak diulang. Pemuatan MEMERIKSA: checksum data, bentuk (tjwUrai), jumlah teks, dan hash FNV-1a tiap teks = hash data (6236 dari 6236). Tampilan: satu ikon (44 px) di baris nomor ayat, sesudah ikon catatan; mengetuknya membuka lembar `openSheet` berisi ayat berwarna, legenda aturan yang ADA di ayat itu, dan sumber + lisensi (CC BY 3.0 Tanzil, CC BY 4.0 cpfair). Ayat berwarna HANYA lewat tjwAman (pengaman H7b-1). Ruas dengan dua aturan: warna utama menurut urutan prioritas TJW_PRIO + garis bawah berwarna aturan kedua bila rona-nya beda (pilihan saya, keputusan terbuka C). Tidak menulis simpanan apa pun. Awalan pengenal `tjw`/`TJW`. Membalik: hapus blok ini, tiga potongan data, dan CSS OTH-6h7b-css. ===== */
+/* data-tajwid.js potongan 0 (Tahap 3b): dipindah ke berkas sendiri, dimuat sebelum app.js */
+/* data-tajwid.js potongan 1 (Tahap 3b): dipindah ke berkas sendiri, dimuat sebelum app.js */
+/* data-tajwid.js potongan 2 (Tahap 3b): dipindah ke berkas sendiri, dimuat sebelum app.js */
+const TJW_RUPA = Object.freeze({   // aturan (nama cpfair) -> { n: nama tampil, h: rona (kelas warna) }
+  ghunnah: { n: 'Ghunnah', h: 'hijau' }, idghaam_ghunnah: { n: 'Idgham bighunnah', h: 'hijau' }, idghaam_shafawi: { n: 'Idgham syafawi', h: 'hijau' },
+  ikhfa: { n: 'Ikhfa', h: 'jingga' }, ikhfa_shafawi: { n: 'Ikhfa syafawi', h: 'jingga' },
+  iqlab: { n: 'Iqlab', h: 'ungu' },
+  idghaam_no_ghunnah: { n: 'Idgham bilaghunnah', h: 'biru' }, idghaam_mutajanisayn: { n: 'Idgham mutajanisain', h: 'biru' }, idghaam_mutaqaribayn: { n: 'Idgham mutaqaribain', h: 'biru' },
+  qalqalah: { n: 'Qalqalah', h: 'magenta' },
+  madd_6: { n: 'Mad 6 harakat', h: 'marun' }, madd_muttasil: { n: 'Mad muttasil', h: 'merah' }, madd_munfasil: { n: 'Mad munfasil', h: 'merah' }, madd_246: { n: 'Mad 2, 4, atau 6 harakat', h: 'merah' },
+  madd_2: { n: 'Mad 2 harakat', h: 'emas' },
+  lam_shamsiyyah: { n: 'Lam syamsiyah', h: 'abu' }, hamzat_wasl: { n: 'Hamzah wasal', h: 'abu' }, silent: { n: 'Huruf tidak dibaca', h: 'abu' }
+});
+const TJW_PRIO = Object.freeze(['iqlab', 'idghaam_ghunnah', 'idghaam_no_ghunnah', 'idghaam_shafawi', 'idghaam_mutajanisayn', 'idghaam_mutaqaribayn', 'ikhfa_shafawi', 'ikhfa', 'ghunnah', 'qalqalah', 'madd_6', 'madd_muttasil', 'madd_munfasil', 'madd_246', 'madd_2', 'lam_shamsiyyah', 'hamzat_wasl', 'silent']);
+const TJW = { st: 'idle', n: 0, t: 0, kode: '', ur: null, teks: null, q: [] };   // st: idle | busy | ok | fail; kode galat terakhir ('muat' = jaringan)
+function tjwCk(d) {   // MURNI: data ringkas -> checksum 7 karakter (FNV-1a atas aturan + h + a), '' bila bentuknya salah
+  if (d === null || typeof d !== 'object' || !Array.isArray(d.rules) || typeof d.h !== 'string' || typeof d.a !== 'string') return '';
+  return tjwHash(d.rules.join(',') + '\n' + d.h + '\n' + d.a);
+}
+function tjwSah(d, teks) {   // MURNI: data ringkas + larik teks acuan -> { ok:true, ur, teks } atau { ok:false, kode }; SATU saja yang salah = ditolak seluruhnya
+  const gagal = kode => Object.freeze({ ok: false, kode });
+  if (d === null || typeof d !== 'object') return gagal('data_bukan_objek');
+  const c = tjwCk(d);
+  if (!c || d.c !== c) return gagal('ck_beda');
+  const ur = tjwUrai(d);
+  if (!ur.ok) return gagal(ur.kode);
+  if (!Array.isArray(teks) || teks.length !== TJW_AYAT) return gagal('teks_jumlah');
+  for (let i = 0; i < TJW_AYAT; i++) { const t = teks[i]; if (typeof t !== 'string' || t.length < 1 || t.length > TJW_PANJANG || tjwFnv(t) !== ur.ayat[i].h) return gagal('teks_beda'); }
+  return Object.freeze({ ok: true, ur, teks });
+}
+function tjwPesan(kode) {   // MURNI: kode galat -> kalimat; kode tak dikenal = kalimat umum
+  const m = { muat: 'Data tajwid belum termuat (mungkin offline). Coba lagi nanti.', ck_beda: 'Data tajwid rusak, jadi tidak ditampilkan.', teks_beda: 'Data tajwid rusak, jadi tidak ditampilkan.', teks_jumlah: 'Data tajwid rusak, jadi tidak ditampilkan.', ayat_tak_sah: 'Ayat tidak dikenal.' };
+  return typeof kode === 'string' && Object.prototype.hasOwnProperty.call(m, kode) ? m[kode] : 'Data tajwid tidak bisa dipakai di perangkat ini.';
+}
+function tjwPilih(nama) {   // MURNI: daftar nama aturan aktif di satu ruas -> { u: aturan utama (menurut TJW_PRIO), k: aturan kedua dengan rona BEDA dari utama, atau null }; tanpa aturan dikenal = { u: null, k: null }
+  const ada = (Array.isArray(nama) ? nama : []).filter(x => typeof x === 'string' && Object.prototype.hasOwnProperty.call(TJW_RUPA, x));
+  const urut = TJW_PRIO.filter(x => ada.indexOf(x) >= 0);
+  const u = urut.length ? urut[0] : null;
+  const k = u ? urut.slice(1).find(x => TJW_RUPA[x].h !== TJW_RUPA[u].h) || null : null;
+  return Object.freeze({ u, k });
+}
+function tjwHtml(teks, ruas, aturan) {   // MURNI: teks + ruas (tjwSegmen) + nama aturan (urutan indeks data) -> HTML ayat berwarna; ruas tanpa aturan = teks biasa; teks selalu di-esc
+  const T = typeof teks === 'string' ? teks : '', A = Array.isArray(aturan) ? aturan : [];
+  if (!Array.isArray(ruas) && !(ruas && typeof ruas.length === 'number')) return esc(T);
+  let h = '';
+  for (const x of ruas) {
+    if (x === null || typeof x !== 'object') continue;
+    const p = T.slice(x.s, x.e), nm = (Array.isArray(x.r) ? x.r : []).map(i => A[i]);
+    const c = tjwPilih(nm);
+    if (!c.u) { h += esc(p); continue; }
+    const hu = TJW_RUPA[c.u].h, hk = c.k ? TJW_RUPA[c.k].h : '';
+    h += '<span class="tj tj-' + hu + (hk ? ' tj-u-' + hk : '') + '" data-r="' + esc(nm.join(' ')) + '" title="' + esc(nm.map(z => typeof z === 'string' && Object.prototype.hasOwnProperty.call(TJW_RUPA, z) ? TJW_RUPA[z].n : String(z)).join(' + ')) + '">' + esc(p) + '</span>';
+  }
+  return h;
+}
+function tjwLegenda(ruas, aturan) {   // MURNI: ruas + nama aturan -> HTML daftar legenda, HANYA aturan yang ada di ayat, urut kemunculan pertama; tanpa aturan = ''
+  const lihat = [], A = Array.isArray(aturan) ? aturan : [];
+  (Array.isArray(ruas) ? ruas : []).forEach(x => (x && Array.isArray(x.r) ? x.r : []).forEach(i => { const z = A[i]; if (typeof z === 'string' && Object.prototype.hasOwnProperty.call(TJW_RUPA, z) && lihat.indexOf(z) < 0) lihat.push(z); }));
+  if (!lihat.length) return '';
+  return '<ul class="tjw-lg" aria-label="Keterangan warna">' + lihat.map(z => '<li><span class="tj-sw tj-' + TJW_RUPA[z].h + '" aria-hidden="true"></span><span>' + esc(TJW_RUPA[z].n) + '</span></li>').join('') + '</ul>';
+}
+function tjwIsi() {   // true bila data sudah ada dan sah (mengisi TJW); false bila belum ada (belum dimuat) atau rusak (TJW.st = 'fail' dan TJW.kode)
+  if (TJW.st === 'ok') return true;
+  if (typeof TJW_RINGKAS === 'undefined' || typeof TJW_TEKS === 'undefined') return false;
+  const r = tjwSah(TJW_RINGKAS, TJW_TEKS);
+  if (!r.ok) { TJW.st = 'fail'; TJW.kode = r.kode; return false; }
+  TJW.ur = r.ur; TJW.teks = r.teks; TJW.st = 'ok'; TJW.kode = ''; return true;
+}
+function tjwMuat() {   // Promise<boolean>: data siap dipakai. Satu berkas: tertanam. dist: skrip dimuat sekali; jaringan gagal = dicoba lagi paling cepat 5 dtk kemudian; data rusak = tidak diulang
+  return new Promise(res => {
+    if (tjwIsi()) { res(true); return; }
+    if (TJW.st === 'fail' && TJW.kode !== 'muat') { res(false); return; }
+    if (TJW.st === 'busy') { TJW.q.push(res); return; }
+    if (TJW.st === 'fail' && Date.now() - TJW.t < 5000) { res(false); return; }
+    if (!document.head) { TJW.st = 'fail'; TJW.kode = 'muat'; res(false); return; }
+    TJW.st = 'busy'; TJW.n++; TJW.t = Date.now(); TJW.q = [res];
+    const sc = document.createElement('script'); sc.src = 'data-tajwid.js';
+    const selesai = ok => { const q = TJW.q; TJW.q = []; q.forEach(f => f(ok)); };
+    const batas = setTimeout(() => { if (TJW.st === 'busy') { TJW.st = 'fail'; TJW.kode = 'muat'; TJW.t = Date.now(); selesai(false); } }, 20000);
+    sc.onload = () => { clearTimeout(batas); const ok = tjwIsi(); if (!ok && TJW.st !== 'fail') { TJW.st = 'fail'; TJW.kode = 'muat'; TJW.t = Date.now(); } selesai(ok); };
+    sc.onerror = () => { clearTimeout(batas); sc.remove(); TJW.st = 'fail'; TJW.kode = 'muat'; TJW.t = Date.now(); selesai(false); };
+    document.head.appendChild(sc);
+  });
+}
+function tjwIsiLembar(n, a) {   // MURNI atas TJW siap: (surah, ayat) -> { ok:true, html, adaWarna } atau { ok:false, kode }; ayat tanpa warna sah (teks biasa)
+  if (TJW.st !== 'ok') return Object.freeze({ ok: false, kode: 'muat' });
+  const i = tjwNo(n, a);
+  if (i < 0) return Object.freeze({ ok: false, kode: 'ayat_tak_sah' });
+  const z = tjwAman(n, a, TJW.teks[i], TJW.ur);
+  if (!z.ok) return Object.freeze({ ok: true, html: '<div class="smb-ay"><span class="hfr-nn" aria-label="Ayat ' + esc(a) + '">' + esc(a) + '</span><p class="hfr-arab tjw-ar" lang="ar" dir="rtl">' + esc(TJW.teks[i]) + '</p></div>', adaWarna: false, kode: z.kode });
+  const ar = TJW.ur.aturan;
+  return Object.freeze({ ok: true, adaWarna: z.n > 0, kode: '', html: '<div class="smb-ay"><span class="hfr-nn" aria-label="Ayat ' + esc(a) + '">' + esc(a) + '</span><p class="hfr-arab tjw-ar" lang="ar" dir="rtl">' + tjwHtml(TJW.teks[i], z.ruas, ar) + '</p></div>' + (z.n > 0 ? tjwLegenda(z.ruas, ar) : '<p class="tjw-nol">Ayat ini tidak punya hukum bacaan yang diwarnai.</p>') });
+}
+function tjwSumber() {   // MURNI: blok sumber dan lisensi (wajib: atribusi Tanzil + tautan, CC BY, blok hak cipta Tanzil ikut)
+  return '<div class="tjw-at"><p>Teks Arab: Mushaf Utsmani dari <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil.net</a> (versi 1.0.2, lisensi CC BY 3.0, salinan tanpa diubah). Warna hukum bacaan: <a href="https://github.com/cpfair/quran-tajweed" target="_blank" rel="noopener">cpfair/quran-tajweed</a> (CC BY 4.0). Ejaan di sini mengikuti Tanzil dan bisa berbeda dari teks di daftar ayat.</p><details><summary>Pemberitahuan hak cipta Tanzil</summary><pre class="tjw-lic">' + esc(typeof TJW_LIC === 'string' ? TJW_LIC : '') + '</pre></details></div>';
+}
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h7b: Object.freeze({ ck: tjwCk, sah: tjwSah, pesan: tjwPesan, pilih: tjwPilih, html: tjwHtml, legenda: tjwLegenda, muat: tjwMuat, isi: tjwIsi, lembar: tjwIsiLembar, sumber: tjwSumber, rupa: TJW_RUPA, prio: TJW_PRIO, state: () => ({ st: TJW.st, n: TJW.n, kode: TJW.kode }) }) }));
+/* ===== OTH-6h7b-end ===== */
+/* ===== OTH-6h7c-begin (27 Nov 2026): Sinaps > Hafalan, Ruang hafal, H7b-3 = PILIHAN SUMBER TEKS ARAB: "Equran" (teks biasa, bawaan, seperti sebelumnya) atau "Tanzil + tajwid" (huruf langsung berwarna di daftar ayat, keterangan warna SEKALI di atas daftar, atribusi di bawah). Menggantikan ikon dan lembar per ayat (H7b-2a, dihapus). Pilihan diingat di perangkat (kunci sendiri, bukan data hafalan). Data tajwid dimuat saat Tanzil dipilih; gagal = teks Equran + pesan. */
+const TJW_KUNCI = 'dailylog:hafalan-teks:v1';
+const TJM = { busy: false, pesan: '', ruas: [] };   // busy: sedang memuat; pesan: galat muat terakhir ('' = tidak ada); ruas: ruas semua ayat yang digambar terakhir (untuk keterangan warna)
+function tjwPrefBaca() { try { return localStorage.getItem(TJW_KUNCI) === 't' ? 't' : 'q'; } catch (e) { return 'q'; } }   // 'q' = Equran (bawaan), 't' = Tanzil + tajwid
+function tjwPrefTulis(v) { try { localStorage.setItem(TJW_KUNCI, v === 't' ? 't' : 'q'); return true; } catch (e) { return false; } }
+function tjwAktif() { return tjwPrefBaca() === 't' && TJW.st === 'ok'; }   // MURNI atas penyimpanan + TJW: warna hanya bila dipilih DAN data sah sudah ada
+function tjwArab(n, a) {   // MURNI atas TJW siap: (surah, ayat) -> { html, ruas } (teks Tanzil, berwarna bila lolos tjwAman), atau null bila data belum siap atau ayat tak sah
+  if (TJW.st !== 'ok') return null;
+  const i = tjwNo(n, a); if (i < 0) return null;
+  const z = tjwAman(n, a, TJW.teks[i], TJW.ur);
+  return z.ok ? Object.freeze({ html: tjwHtml(TJW.teks[i], z.ruas, TJW.ur.aturan), ruas: z.ruas }) : Object.freeze({ html: esc(TJW.teks[i]), ruas: [] });
+}
+function tjwKontrol(v) {   // MURNI: kontrol dua segmen; v = 'q' atau 't' (selain itu dianggap 'q')
+  const t = v === 't';
+  return '<p class="hfr-tkl" id="hfr-tkl">Teks Arab</p><div class="hfr-tk" role="group" aria-labelledby="hfr-tkl">' +
+    '<button type="button" data-q="tjwTeks" data-v="q" data-fk="hfr-tk-q" aria-pressed="' + (t ? 'false' : 'true') + '">Equran</button>' +
+    '<button type="button" data-q="tjwTeks" data-v="t" data-fk="hfr-tk-t" aria-pressed="' + (t ? 'true' : 'false') + '">Tanzil + tajwid</button></div>';
+}
+{ const b = hfrAyat; hfrAyat = function (s) {   // mode Tanzil aktif: ganti isi baris Arab tiap ayat dengan teks Tanzil berwarna; selain itu keluaran lama UTUH
+  TJM.ruas = [];
+  const h = b.apply(this, arguments);
+  if (!tjwAktif() || !HFR.n) return h;
+  const n = HFR.n, ruas = [];
+  const x = h.replace(/(<li class="hfr-a" id="hfr-a-(\d+)">[\s\S]*?<p class="hfr-arab" lang="ar" dir="rtl">)[\s\S]*?(<\/p>)/g, (m, p1, a, p3) => { const r = tjwArab(n, Number(a)); if (!r) return m; r.ruas.forEach(q => ruas.push(q)); return p1 + r.html + p3; });
+  TJM.ruas = ruas; return x;
+}; }
+{ const b = hfrHtml; hfrHtml = function () {   // sisipkan kontrol di bawah judul surah; mode Tanzil: keterangan warna di atas daftar + atribusi di bawah
+  const h = b.apply(this, arguments);
+  if (!HFR.n) return h;
+  const v = tjwPrefBaca(), ok = HFR.st === 'ok' && HFR.s;
+  let ekstra = tjwKontrol(v);
+  if (v === 't' && TJW.st !== 'ok') ekstra += TJM.pesan && !TJM.busy ? '<p class="hfr-tkp" role="alert">' + esc(TJM.pesan) + ' Menampilkan teks Equran.</p>' : '<p class="hfr-tkp" role="status">Memuat data tajwid…</p>';
+  const m = /<div class="hfr-jd">[\s\S]*?<\/div>/.exec(h); if (!m) return h;
+  let x = h.slice(0, m.index + m[0].length) + ekstra + h.slice(m.index + m[0].length);
+  if (v === 't' && ok && TJW.st === 'ok') {   // keterangan warna SEKALI, tepat di atas daftar ayat (bukan di atas tombol lain); atribusi di akhir kartu
+    const lg = TJM.ruas.length ? tjwLegenda(TJM.ruas, TJW.ur.aturan) : '<p class="hfr-tkp">Surah ini tidak punya hukum bacaan yang diwarnai.</p>';
+    x = x.replace('<ol class="hfr-ay">', () => lg + '<ol class="hfr-ay">').replace(/<\/section>$/, tjwSumber() + '</section>');
+  }
+  return x;
+}; }
+async function tjwSiap() {   // memuat data tajwid bila Tanzil dipilih dan data belum ada; menggambar ulang sesudahnya; gagal = pesan, bukan layar rusak
+  if (tjwPrefBaca() !== 't' || TJW.st === 'ok' || TJM.busy || !HFR.n) return;
+  const n = HFR.n; TJM.busy = true; TJM.pesan = '';
+  let ok = false; try { ok = await tjwMuat(); } catch (e) { ok = false; }
+  TJM.busy = false;
+  if (!ok) TJM.pesan = tjwPesan(TJW.kode || 'muat');
+  if (HFR.n === n) hfrDraw();
+}
+QACT.tjwTeks = el => {
+  if (!hfvOn()) return;
+  const v = el && el.dataset && el.dataset.v === 't' ? 't' : 'q';
+  tjwPrefTulis(v); TJM.pesan = '';
+  hfrDraw('hfr-tk-' + v);
+  if (v === 't') tjwSiap();
+};
+{ const b = QACT.hfrBuka; QACT.hfrBuka = function () { const r = b.apply(this, arguments); tjwSiap(); return r; }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h7c: Object.freeze({ baca: tjwPrefBaca, tulis: tjwPrefTulis, aktif: tjwAktif, arab: tjwArab, kontrol: tjwKontrol, siap: tjwSiap, pilih: QACT.tjwTeks, kunci: TJW_KUNCI, state: () => ({ busy: TJM.busy, pesan: TJM.pesan, ruas: TJM.ruas.length }) }) }));
+/* ===== OTH-6h7c-end ===== */
+/* ===== OTH-6h7d-begin (27 Nov 2026): Sinaps > Hafalan, H7b-5 = huruf Arab mengikuti pilihan "Jenis huruf Arab" di Ibadah (ibdb.pref.af). Huruf web dimuat dari internet saat Hafalan dipakai (sama dengan Ibadah; tanpa internet = huruf bawaan perangkat). */
+function hfrAfSiap() {   // memuat huruf pilihan Ibadah bila belum dicoba; tidak melempar; af 'sys' = tidak melakukan apa pun
+  try { const af = ibxAfVal(); if (IBX_AF_URL[af] && ibxAfSt[af] == null) ibxAfLoad(af); } catch (e) { /* abaikan */ }
+}
+{ const b = hfrHtml; hfrHtml = function () { hfrAfSiap(); return b.apply(this, arguments); }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h7d: Object.freeze({ siap: hfrAfSiap }) }));
+/* ===== OTH-6h7d-end ===== */
+/* ===== OTH-6h8a-begin (27 Nov 2026): Sinaps > Hafalan, H8a = WARNA LATIN PERKIRAAN: di mode "Tanzil + tajwid", tulisan Latin tiap ayat juga diberi warna dari EJAANNYA (huruf panjang = mad, nn/mm = ghunnah, q/ṭ/b/j/d mati = qalqalah), dengan warna dan nama hukum yang sama seperti Arab. BUKAN data tajwid (tebakan dari ejaan, bisa keliru); layar memberi tahu. Ikut filter hukum H7c lewat data-r. Mode Equran: Latin tidak berubah. ===== */
+const LT_VOK = 'aiueoāīūēōâîû';
+const LT_NAMA = Object.freeze({ madd_2: 'huruf panjang (mad)', ghunnah: 'dengung (ghunnah)', qalqalah: 'pantulan (qalqalah)' });
+const LTM = { n: 0 };   // jumlah ruas Latin berwarna pada gambar ayat terakhir
+/* ===== OTH-6h8b-begin (27 Nov 2026): H8b = warna Latin adalah PILIHAN, BAWAAN MATI (permintaan pemilik 27 Nov: "Warna Latin dijadikan pilihan yang bisa dimatikan (bawaan mati)"). Sakelar tampil di bawah pilihan teks Arab hanya saat "Tanzil + tajwid" dipilih. Disimpan di perangkat (kunci sendiri; preferensi tampilan, bukan data hafalan, sama seperti pilihan sumber teks). */
+const LAT_KUNCI = 'dailylog:hafalan-lat:v1';
+function latPrefBaca() { try { return localStorage.getItem(LAT_KUNCI) === '1'; } catch (e) { return false; } }   // hanya nilai '1' = hidup; selain itu (kosong, sampah, penyimpanan gagal) = MATI
+function latPrefTulis(v) { try { localStorage.setItem(LAT_KUNCI, v === true ? '1' : '0'); return true; } catch (e) { return false; } }
+function latAktif() { return tjwAktif() && latPrefBaca(); }   // MURNI atas penyimpanan + TJW: Latin berwarna hanya bila Tanzil aktif DAN sakelar hidup
+function latSakelar(on) {   // MURNI: baris sakelar; on === true = hidup, selain itu mati
+  const a = on === true;
+  return '<div class="hfr-lsw"><span id="hfrLatL">Warna di tulisan Latin (perkiraan)</span><button class="hfr-sw" type="button" role="switch" aria-checked="' + a + '" aria-labelledby="hfrLatL" data-q="latWarna" data-fk="hfr-lat-sw"></button></div>';
+}
+/* ===== OTH-6h8b-end ===== */
+function latDekode(t) { return String(t).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); }
+function latWarna(teks) {   // MURNI: teks Latin -> { html, n } (teks di-NFC dan di-esc; ruas berwarna tidak tumpang tindih; masukan bukan teks = kosong)
+  const T = typeof teks === 'string' ? teks.normalize('NFC') : '';
+  const C = Array.from(T), L = C.map(c => { const l = c.toLowerCase(); return Array.from(l).length === 1 ? l : c; });
+  let h = '', n = 0, i = 0, buf = '';
+  const ruas = (a, z, r) => { h += esc(buf); buf = ''; n++; h += '<span class="tj tj-' + TJW_RUPA[r].h + '" data-r="' + r + '" title="Perkiraan dari ejaan: ' + LT_NAMA[r] + '">' + esc(C.slice(a, z).join('')) + '</span>'; };
+  while (i < C.length) {
+    const c = L[i], d = L[i + 1];
+    if ('āīūâîû'.indexOf(c) >= 0) { ruas(i, i + 1, 'madd_2'); i += 1; }
+    else if ((c === 'a' || c === 'i' || c === 'u') && d === c) { ruas(i, i + 2, 'madd_2'); i += 2; }
+    else if ((c === 'n' || c === 'm') && d === c) { ruas(i, i + 2, 'ghunnah'); i += 2; }
+    else if ('qṭbjd'.indexOf(c) >= 0 && d !== c && !(c === 'd' && (d === 'h' || d === 'z'))) {
+      const huruf = d !== undefined && /\p{L}/u.test(d), mati = d === undefined || (!huruf && /[\s.,;:!?)"”]/.test(d)) || (huruf && LT_VOK.indexOf(d) < 0);
+      if (mati) { ruas(i, i + 1, 'qalqalah'); } else { buf += C[i]; }
+      i += 1;
+    } else { buf += C[i]; i += 1; }
+  }
+  return Object.freeze({ html: h + esc(buf), n });
+}
+{ const b = hfrAyat; hfrAyat = function () {   // sesudah pembungkus H7b-3 dan sebelum filter H7c: Latin berwarna ikut disaring
+  LTM.n = 0;
+  const h = b.apply(this, arguments);
+  if (!latAktif() || !HFR.n) return h;
+  return h.replace(/(<p class="hfr-lat">)([\s\S]*?)(<\/p>)/g, (m, p1, t, p3) => { const r = latWarna(latDekode(t)); LTM.n += r.n; return p1 + r.html + p3; });
+}; }
+{ const b = hfrHtml; hfrHtml = function () {   // catatan sekali di atas daftar bila ada Latin berwarna
+  let h = b.apply(this, arguments);
+  if (!HFR.n || tjwPrefBaca() !== 't') return h;
+  h = h.replace(/Tanzil \+ tajwid<\/button><\/div>/, m => m + latSakelar(latPrefBaca()));
+  if (!tjwAktif() || !LTM.n) return h;
+  return h.replace('<ol class="hfr-ay">', () => '<p class="hfr-tkp">Warna di tulisan Latin hanya perkiraan dari ejaan (huruf panjang, dengung, pantulan), bukan data tajwid, jadi bisa keliru.</p><ol class="hfr-ay">');
+}; }
+QACT.latWarna = () => { if (!hfvOn()) return; latPrefTulis(!latPrefBaca()); hfrDraw('hfr-lat-sw'); };
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h8a: Object.freeze({ warna: latWarna, dekode: latDekode, jumlah: () => LTM.n, baca: latPrefBaca, tulis: latPrefTulis, aktif: latAktif, sakelar: latSakelar, pilih: QACT.latWarna, kunci: LAT_KUNCI }) }));
+/* ===== OTH-6h8a-end ===== */
+/* ===== OTH-6h7e-begin (27 Nov 2026): Sinaps > Hafalan, H7c = FILTER HUKUM TAJWID: di mode "Tanzil + tajwid", tiap item keterangan warna jadi tombol; ketuk satu hukum = hanya hukum itu yang tetap berwarna di daftar ayat, ruas lain jadi teks biasa; ketuk lagi = semua warna. Hanya di memori (tidak disimpan), reset saat surah dibuka atau sumber teks diganti. ===== */
+const TJF = { r: '' };   // hukum yang disorot ('' = semua berwarna)
+function tjwAda(ruas, aturan, r) {   // MURNI: apakah hukum r ada di salah satu ruas (r harus hukum sah)
+  if (typeof r !== 'string' || !Object.prototype.hasOwnProperty.call(TJW_RUPA, r)) return false;
+  const A = Array.isArray(aturan) ? aturan : [];
+  return (Array.isArray(ruas) ? ruas : []).some(x => !!x && Array.isArray(x.r) && x.r.some(i => A[i] === r));
+}
+function tjwSaring(html, r) {   // MURNI: html ayat (keluaran tjwHtml) + nama hukum -> ruas yang TIDAK memuat hukum itu diberi kelas tj-off; r bukan hukum sah = html tanpa ubah
+  const h = typeof html === 'string' ? html : '';
+  if (typeof r !== 'string' || !Object.prototype.hasOwnProperty.call(TJW_RUPA, r)) return h;
+  return h.replace(/<span class="tj ([^"]*)" data-r="([^"]*)"/g, (m, k, d) => d.split(' ').indexOf(r) >= 0 ? m : '<span class="tj ' + k + ' tj-off" data-r="' + d + '"');
+}
+function tjwLegendaSaring(ruas, aturan, r) {   // MURNI: seperti tjwLegenda, tetapi tiap hukum = tombol (aria-pressed); bila r aktif: baris status dengan jumlah tempat
+  const lihat = [], A = Array.isArray(aturan) ? aturan : [], R = Array.isArray(ruas) ? ruas : [];
+  R.forEach(x => (x && Array.isArray(x.r) ? x.r : []).forEach(i => { const z = A[i]; if (typeof z === 'string' && Object.prototype.hasOwnProperty.call(TJW_RUPA, z) && lihat.indexOf(z) < 0) lihat.push(z); }));
+  if (!lihat.length) return '';
+  const on = lihat.indexOf(r) >= 0 ? r : '';
+  let n = 0; if (on) R.forEach(x => { if (x && Array.isArray(x.r) && x.r.some(i => A[i] === on)) n++; });
+  return '<ul class="tjw-lg" aria-label="Keterangan warna; ketuk satu hukum untuk menyorotnya">' + lihat.map(z => '<li><button type="button" class="tjw-sr" data-q="tjwSaring" data-v="' + z + '" data-fk="hfr-sr-' + z + '" aria-pressed="' + (z === on ? 'true' : 'false') + '"><span class="tj-sw tj-' + TJW_RUPA[z].h + '" aria-hidden="true"></span><span>' + esc(TJW_RUPA[z].n) + '</span></button></li>').join('') + '</ul>' +
+    (on ? '<p class="hfr-tkp" role="status">Menyorot ' + esc(TJW_RUPA[on].n) + ': ' + n + ' tempat di surah ini. Ketuk lagi untuk menampilkan semua warna.</p>' : '');
+}
+{ const b = hfrAyat; hfrAyat = function () {   // sesudah pembungkus H7b-3 (TJM.ruas sudah terisi): sorot hanya bila hukumnya ada di surah ini
+  const h = b.apply(this, arguments);
+  return tjwAktif() && TJF.r && tjwAda(TJM.ruas, TJW.ur.aturan, TJF.r) ? tjwSaring(h, TJF.r) : h;
+}; }
+{ const b = hfrHtml; hfrHtml = function () {   // ganti keterangan warna biasa dengan versi tombol
+  const h = b.apply(this, arguments);
+  if (!HFR.n || !tjwAktif() || !TJM.ruas.length) return h;
+  const lg = tjwLegendaSaring(TJM.ruas, TJW.ur.aturan, TJF.r);
+  return lg ? h.replace(/<ul class="tjw-lg" aria-label="Keterangan warna">[\s\S]*?<\/ul>/, () => lg) : h;
+}; }
+QACT.tjwSaring = el => {
+  if (!hfvOn()) return;
+  const v = el && el.dataset ? el.dataset.v : '';
+  if (typeof v !== 'string' || !Object.prototype.hasOwnProperty.call(TJW_RUPA, v)) return;
+  TJF.r = TJF.r === v ? '' : v;
+  hfrDraw('hfr-sr-' + v);
+};
+{ const b = QACT.hfrBuka; QACT.hfrBuka = function () { TJF.r = ''; return b.apply(this, arguments); }; }
+{ const b = QACT.tjwTeks; QACT.tjwTeks = function () { TJF.r = ''; return b.apply(this, arguments); }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h7e: Object.freeze({ ada: tjwAda, saring: tjwSaring, legenda: tjwLegendaSaring, pilih: QACT.tjwSaring, state: () => TJF.r }) }));
+/* ===== OTH-6h7e-end ===== */
+/* ===== OTH-6h11a-begin (28 Nov 2026): Sinaps > Hafalan, H11-1 = RUANG HAFAL DOA. Keputusan pemilik 28 Nov: "bentuk deck doa dihapus, diganti seperti Qur'an saja; tidak perlu deck; samakan bentuk font dll". Kartu baru "Ruang hafal doa" tepat DI BAWAH kartu Ruang hafal surah: daftar doa per kategori (chip kategori + cari), lalu pembaca satu doa dengan kelas yang SAMA dengan ayat (hfr-arab = font Arab pilihan Ibadah, 28 px x --fs; hfr-lat; hfr-id), pilihan "Tampilan doa: Baca | Tutup Arab | Tutup semua" + tombol "Buka doa" (pola 5c-1), keutamaan, sumber, peringatan v:0, tombol Sebelumnya/Berikutnya dalam kategori. Data = IBX_DOA + IBX_CAT (Ibadah) urutan penyusun. HANYA BACA: TIDAK menulis ke penyimpanan apa pun (tanda hafal doa = H11-2). Kartu "Deck Doa & dzikir" (OTH-2c2) tidak lagi dipasang (hfdMount diganti); data jadwal kartu ib.* yang sudah tersimpan TIDAK dihapus (kartu itu masih tampil di "Ulasan hari ini" sampai H11-2/3). Membalik: hapus blok ini dan CSS OTH-6h11a-css. ===== */
+const HDA = { id: '', cari: '', kat: '' };   // id = doa yang dibuka ('' = daftar); kat = chip kategori ('' = semua)
+const HDAT = { m: 'baca', buka: false };     // tampilan doa (pola HFT 5c-1): hidup selama halaman terbuka saja
+const HDA_LAIN = 'lain';                      // id chip kategori asing (bukan id IBX_CAT)
+const hdaTeks = v => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim() : '');
+const hdaNorm = t => String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+function hdaBangun(doa, cats) {   // MURNI, tidak melempar: -> { doa: [entri beku], kat: [{ id, nama, jml }] }; urutan kategori = cats, di dalamnya urutan penyusun; id kembar = yang pertama; tanpa id sah, judul, atau Arab = dibuang
+  const C = (Array.isArray(cats) ? cats : []).filter(c => Array.isArray(c) && typeof c[0] === 'string' && c[0] !== '' && c[0] !== HDA_LAIN && typeof c[1] === 'string' && c[1] !== '');
+  const nama = new Map(C.map(c => [c[0], c[1]])), seen = new Set(), L = [];
+  (Array.isArray(doa) ? doa : []).forEach(d => {
+    if (!d || typeof d !== 'object' || typeof d.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(d.id) || seen.has(d.id)) return;
+    const t = hdaTeks(d.t), ar = hdaTeks(d.ar); if (!t || !ar) return;
+    seen.add(d.id);
+    const kat = nama.has(d.c) ? d.c : HDA_LAIN;
+    L.push(Object.freeze({ id: d.id, kat, katNama: kat === HDA_LAIN ? 'Lainnya' : nama.get(kat), t, ar, lat: hdaTeks(d.lat), tr: hdaTeks(d.tr), f: hdaTeks(d.f), s: hdaTeks(d.s), g: hdaTeks(d.g),
+      n: Number.isInteger(d.n) && d.n > 1 && d.n <= 1000 ? d.n : 0, v: d.v === 0 ? 0 : 1, k: hdaTeks(d.k) }));
+  });
+  const urut = C.map(c => c[0]).concat([HDA_LAIN]), out = [];
+  urut.forEach(k => L.forEach(d => { if (d.kat === k) out.push(d); }));
+  const kat = urut.map(k => ({ id: k, nama: k === HDA_LAIN ? 'Lainnya' : nama.get(k), jml: out.filter(d => d.kat === k).length })).filter(c => c.jml > 0).map(c => Object.freeze(c));
+  return Object.freeze({ doa: Object.freeze(out), kat: Object.freeze(kat) });
+}
+function hdaCocok(d, cari) {   // MURNI: semua kata pencarian harus ada di judul, kata kunci, nama kategori, atau Latin (tanpa beda huruf besar, tanda, dan spasi)
+  const q = String(cari == null ? '' : cari).split(/\s+/).map(hdaNorm).filter(Boolean); if (!q.length) return true;
+  const h = hdaNorm([d.t, d.k, d.katNama, d.lat].join(' '));
+  return q.every(w => h.indexOf(w) >= 0);
+}
+function hdaDaftar(B, cari, kat) {   // MURNI: -> kelompok [{ id, nama, doa: [entri] }] yang tampil; cari mengabaikan chip kategori; kategori tak dikenal = semua
+  const K = B && Array.isArray(B.kat) ? B.kat : [], D = B && Array.isArray(B.doa) ? B.doa : [], q = String(cari == null ? '' : cari).trim();
+  const pilih = !q && K.some(c => c.id === kat) ? kat : '';
+  return K.filter(c => !pilih || c.id === pilih).map(c => ({ id: c.id, nama: c.nama, doa: D.filter(d => d.kat === c.id && hdaCocok(d, q)) })).filter(g => g.doa.length);
+}
+function hdaCari(B, id) { const D = B && Array.isArray(B.doa) ? B.doa : []; return typeof id === 'string' ? D.find(d => d.id === id) || null : null; }
+function hdaTetangga(B, id) {   // MURNI: doa sebelum dan sesudah dalam KATEGORI yang sama (urutan penyusun); -> { prev, next } (id atau '')
+  const d = hdaCari(B, id); if (!d) return { prev: '', next: '' };
+  const L = B.doa.filter(x => x.kat === d.kat), i = L.indexOf(d);
+  return { prev: i > 0 ? L[i - 1].id : '', next: i < L.length - 1 ? L[i + 1].id : '' };
+}
+const hdaMeta = d => esc(d.katNama) + (d.n ? ' · Dibaca ' + d.n + ' kali' : '');
+const hdaMetaHf = (d, on) => hdaMeta(d) + (on ? ' · <span class="hda-hf-t">Hafal</span>' : '');   // OTH-6h11b: tanda Hafal
+function hdaItems(B, cari, kat, hf) {   // MURNI: isi daftar (kelompok + baris tombol); semua teks dari luar lewat esc()
+  const G = hdaDaftar(B, cari, kat), ok = id => !!hf && hf.indexOf(id) >= 0;   // hf = larik id hafal atau null (OTH-6h11b)
+  if (!G.length) return '<p class="hfr-none">Tidak ada doa yang cocok.</p>';
+  return G.map(g => '<h4 class="hda-gh"><span>' + esc(g.nama) + '</span><span>' + g.doa.length + ' doa</span></h4><ul class="hfr-list">' +
+    g.doa.map((d, i) => '<li><button class="hfr-row" type="button" data-q="hdaBuka" data-id="' + esc(d.id) + '" data-fk="hda-r-' + esc(d.id) + '"><span class="hfr-no">' + (i + 1) + '</span><span class="hfr-nm"><b>' + esc(d.t) + '</b><i>' + hdaMetaHf(d, ok(d.id)) + '</i></span></button></li>').join('') + '</ul>').join('');
+}
+function hdaChips(B, kat, sembunyi) {
+  const K = B && Array.isArray(B.kat) ? B.kat : [], pilih = K.some(c => c.id === kat) ? kat : '';
+  const chip = (v, t) => '<button class="hfr-chip" type="button" data-q="hdaKat" data-v="' + esc(v) + '" data-fk="hda-k-' + esc(v || 'semua') + '" aria-pressed="' + (v === pilih ? 'true' : 'false') + '">' + esc(t) + '</button>';
+  return '<div class="hfr-chips hda-kt" id="hdaKt" role="group" aria-label="Kategori doa"' + (sembunyi ? ' hidden' : '') + '>' + chip('', 'Semua') + K.map(c => chip(c.id, c.nama)).join('') + '</div>';
+}
+function hdaTtCtl(mode) {   // MURNI: baris pilihan tampilan doa (kelas sama dengan "Tampilan ayat")
+  const chip = (v, t) => '<button class="hfr-chip" type="button" data-q="hdaTt" data-v="' + v + '" data-fk="hdaTt-' + v + '" aria-pressed="' + (v === mode ? 'true' : 'false') + '">' + t + '</button>';
+  return '<div class="hfr-grp hfr-tt"><span class="hfr-lb" id="hdaLbT">Tampilan doa</span><div class="hfr-chips" role="group" aria-labelledby="hdaLbT">' + chip('baca', 'Baca') + chip('arab', 'Tutup Arab') + chip('semua', 'Tutup semua') + '</div></div>';
+}
+function hdaHtml(B, st, tt, hf) {   // MURNI: (data, keadaan { id, cari, kat }, tampilan { m, buka }) -> teks kartu
+  const head = '<section class="nw-card hfv-card hfr-card hda-card" id="hdaBody" data-tt="' + (HFT_MODE.indexOf(tt && tt.m) >= 0 ? tt.m : 'baca') + '" aria-label="Ruang hafal doa">';
+  const D = B && Array.isArray(B.doa) ? B.doa : [];
+  if (!D.length) return head + '<div class="nw-hd"><h3>Ruang hafal doa</h3></div><p class="nw-p">Data doa belum tersedia di aplikasi ini.</p></section>';
+  const d = st && st.id ? hdaCari(B, st.id) : null;
+  if (!d) {
+    const cari = st && typeof st.cari === 'string' ? st.cari : '';
+    return head + '<div class="nw-hd"><h3>Ruang hafal doa</h3></div><p class="nw-p">Pilih doa untuk melihat Arab, Latin, dan artinya.</p>' + hdaProgHtml(B, hf) +
+      '<label class="hfr-sr" for="hdaCari">Cari doa</label><input id="hdaCari" class="hfr-cari" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="Cari judul atau kata kunci doa" value="' + esc(cari) + '">' +
+      hdaChips(B, st ? st.kat : '', !!cari.trim()) + '<div id="hdaList">' + hdaItems(B, cari, st ? st.kat : '', hf && hf.siap && !hf.blok ? hf.ids : null) + '</div>' +
+      '<p class="nw-fine">Teks sama dengan Ibadah &gt; Doa &amp; dzikir. Tersedia tanpa internet.</p></section>';
+  }
+  const o = !!(tt && tt.buka), tg = hdaTetangga(B, d.id);
+  return head + '<div class="hfr-top"><button class="btn sm" type="button" data-q="hdaTutup" data-fk="hda-back">← Semua doa</button></div>' +
+    '<div class="hfr-jd"><h3>' + esc(d.t) + '</h3><p class="hfr-meta">' + hdaMetaHf(d, !!hf && hf.siap && !hf.blok && hf.ids.indexOf(d.id) >= 0) + '</p></div>' + hdaTtCtl(tt ? tt.m : 'baca') +
+    '<ol class="hfr-ay"><li class="hfr-a' + (o ? ' buka' : '') + '" id="hda-a"><p class="hfr-arab" lang="ar" dir="rtl">' + esc(d.ar).replace(/\u06DD/g, '<span class="hfr-ak" aria-hidden="true">\u06DD</span>') + '</p>' + (d.lat ? '<p class="hfr-lat">' + esc(d.lat) + '</p>' : '') + (d.tr ? '<p class="hfr-id">' + esc(d.tr) + '</p>' : '') +
+    '<button class="hfr-bk" type="button" data-q="hdaBk" data-fk="hda-bk" aria-expanded="' + (o ? 'true' : 'false') + '">' + (o ? 'Tutup lagi' : 'Buka doa') + '</button></li></ol>' + (hf ? hdaHfTombol(d.id, hf.siap && !hf.blok && hf.ids.indexOf(d.id) >= 0, !hf.siap || hf.blok) : '') +
+    (d.f ? '<p class="nw-fine hda-f"><b>Keutamaan / catatan.</b> ' + esc(d.f) + '</p>' : '') +
+    (d.s ? '<p class="nw-fine">Sumber: ' + esc(d.s) + (d.g ? ' · ' + esc(d.g) : '') + '</p>' : '') +
+    (d.v === 0 ? '<p class="nw-fine">Teks ini ditulis penyusun dan belum dicocokkan dengan rujukan cetak.</p>' : '') +
+    '<div class="snh-act hda-nav"><button class="btn sm" type="button" data-q="hdaGeser" data-id="' + esc(tg.prev) + '" data-fk="hda-prev"' + (tg.prev ? '' : ' disabled') + '>← Sebelumnya</button><button class="btn sm" type="button" data-q="hdaGeser" data-id="' + esc(tg.next) + '" data-fk="hda-next"' + (tg.next ? '' : ' disabled') + '>Berikutnya →</button></div></section>';
+}
+let HDA_B = null;
+function hdaB() { if (!HDA_B) { let d = [], c = []; try { d = typeof IBX_DOA !== 'undefined' ? IBX_DOA : []; c = typeof IBX_CAT !== 'undefined' ? IBX_CAT : []; } catch (e) { /* abaikan */ } HDA_B = hdaBangun(d, c); } return HDA_B; }
+function hdaFokus(fk) {
+  const root = $('#hdaBody'); if (!root) return;
+  const el = fk === '#hdaBody' ? root : [...root.querySelectorAll('[data-fk]')].find(x => x.dataset.fk === fk && !x.disabled), t = el || root;
+  if (t === root) root.setAttribute('tabindex', '-1');
+  try { t.focus({ preventScroll: true }); } catch (e) { /* abaikan */ }
+}
+function hdaMount() {   // pasang kartu tepat DI BAWAH Ruang hafal surah (atau di atas kartu ulasan bila Ruang hafal tidak ada); tidak menggandakan, tidak melempar
+  try {
+    const root = $('#nwSinapsBody'); if (!root) return null;
+    root.querySelectorAll('#hdaBody').forEach(x => x.remove());
+    const a = root.querySelector('#hfrBody'), w = a || root.querySelector('#hfvWrap'); if (!w) return null;
+    w.insertAdjacentHTML(a ? 'afterend' : 'beforebegin', hdaHtml(hdaB(), HDA, HDAT, hdaHfKini()));
+    return root.querySelector('#hdaBody');
+  } catch (e) { return null; }
+}
+function hdaDraw(fk) {   // fk undefined = pertahankan fokus; null = tanpa fokus; teks = pindah fokus ke sana
+  if (!hfvOn()) return;
+  const old = $('#hdaBody'); if (!old) { nwRender('sinaps'); return; }
+  const ae = document.activeElement, keep = fk === undefined ? (ae === old ? '#hdaBody' : (old.contains(ae) && ae.dataset && ae.dataset.fk ? ae.dataset.fk : null)) : fk;
+  old.outerHTML = hdaHtml(hdaB(), HDA, HDAT, hdaHfKini());
+  if (keep) hdaFokus(keep);
+}
+function hdaGulir() { const r = $('#hdaBody'); try { if (r && r.scrollIntoView) r.scrollIntoView({ block: 'start' }); } catch (e) { /* abaikan */ } }
+function hdaTtApply() {   // keadaan tampilan ke kartu yang ada, tanpa gambar ulang
+  const r = $('#hdaBody'); if (!r) return;
+  r.setAttribute('data-tt', HDAT.m);
+  r.querySelectorAll('[data-q=hdaTt]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === HDAT.m ? 'true' : 'false'));
+  const li = r.querySelector('#hda-a'); if (li) li.classList.toggle('buka', HDAT.buka);
+  const k = r.querySelector('.hfr-bk'); if (k) { k.setAttribute('aria-expanded', HDAT.buka ? 'true' : 'false'); k.textContent = HDAT.buka ? 'Tutup lagi' : 'Buka doa'; }
+}
+QACT.hdaBuka = el => {
+  if (!hfvOn()) return;
+  const id = el && el.dataset ? el.dataset.id : '';
+  if (!hdaCari(hdaB(), id)) { hdaDraw(null); return; }   // tombol basi: gambar ulang, diam
+  HDA.id = id; HDAT.buka = false; hdaDraw('#hdaBody'); hdaGulir();
+};
+QACT.hdaTutup = () => { if (!hfvOn() || !HDA.id) return; const id = HDA.id; HDA.id = ''; HDAT.buka = false; hdaDraw('hda-r-' + id); hdaGulir(); };
+QACT.hdaGeser = el => {
+  if (!hfvOn() || !HDA.id) return;
+  const id = el && el.dataset ? el.dataset.id : '', tg = hdaTetangga(hdaB(), HDA.id);
+  if (!id || (id !== tg.prev && id !== tg.next)) return;   // tombol basi atau mati: diam
+  HDA.id = id; HDAT.buka = false; hdaDraw(id === tg.next ? 'hda-next' : 'hda-prev');
+};
+QACT.hdaKat = el => {
+  if (!hfvOn() || HDA.id) return;
+  const v = el && el.dataset ? String(el.dataset.v || '') : '';
+  if (v && !hdaB().kat.some(c => c.id === v)) return;
+  HDA.kat = v; hdaDraw('hda-k-' + (v || 'semua'));
+};
+QACT.hdaTt = el => {
+  if (!hfvOn()) return;
+  const v = el && el.dataset ? el.dataset.v : ''; if (HFT_MODE.indexOf(v) < 0 || v === HDAT.m) return;
+  HDAT.m = v; HDAT.buka = false; hdaTtApply();
+};
+QACT.hdaBk = () => { if (!hfvOn() || !HDA.id || HDAT.m === 'baca') return; HDAT.buka = !HDAT.buka; hdaTtApply(); };
+document.addEventListener('input', ev => {   // ketikan di kolom cari: hanya daftar dan chip yang diganti (fokus dan papan ketik tetap)
+  const el = ev.target; if (!el || el.id !== 'hdaCari' || HDA.id) return;
+  HDA.cari = String(el.value).slice(0, 40);
+  const B = hdaB(), ls = $('#hdaList'); if (ls) ls.innerHTML = hdaItems(B, HDA.cari, HDA.kat, hdaHfIds());
+  const kt = $('#hdaKt'); if (kt) kt.hidden = !!HDA.cari.trim();
+});
+hfdMount = function () {   // deck doa DIHAPUS dari tab (keputusan pemilik 28 Nov); data jadwal tidak disentuh
+  try { const r = $('#nwSinapsBody'); if (r) r.querySelectorAll('#hfdBody').forEach(x => x.remove()); } catch (e) { /* abaikan */ }
+  return null;
+};
+{ const baseNwOth6h11a = nwRender; nwRender = function (key) {
+  const root = key === 'sinaps' ? $('#nwSinapsBody') : null, ae = document.activeElement, inR = !!(root && ae && root.contains(ae) && ae.closest && ae.closest('#hdaBody'));
+  const cs = inR && ae.id === 'hdaCari' ? { a: ae.selectionStart, b: ae.selectionEnd } : null, fk = inR && !cs ? (ae.id === 'hdaBody' ? '#hdaBody' : (ae.dataset && typeof ae.dataset.fk === 'string' ? ae.dataset.fk : null)) : null;
+  baseNwOth6h11a.apply(this, arguments);
+  if (key === 'sinaps' && nwTab.sinaps === 'hafalan') {
+    hdaMount();
+    if (cs) { const t = $('#hdaCari'); if (t) { try { t.focus({ preventScroll: true }); t.setSelectionRange(cs.a, cs.b); } catch (e) { /* abaikan */ } } } else if (fk) hdaFokus(fk);
+  }
+}; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h11a: Object.freeze({ bangun: hdaBangun, cocok: hdaCocok, daftar: hdaDaftar, tetangga: hdaTetangga, html: hdaHtml, items: hdaItems, b: hdaB, mount: hdaMount, st: () => ({ id: HDA.id, cari: HDA.cari, kat: HDA.kat, m: HDAT.m, buka: HDAT.buka }), aksi: (nama, data) => { const f = /^hda(Buka|Tutup|Geser|Kat|Tt|Bk)$/.test(String(nama)) ? QACT[nama] : null; if (f) f({ dataset: Object.assign({}, data) }); }, ulang: () => nwRender('sinaps') }) }));
+/* ===== OTH-6h11a-end ===== */
+/* ===== OTH-6h11b-begin (28 Nov 2026): Sinaps > Hafalan, H11-2a = TANDA HAFAL PER DOA (Ruang hafal doa, H11-1). TEMPAT SIMPAN `dailylog:hafalan-doa:v1` lewat antrean simpan yang ada (pola OTH-5c2b/6h5b). Bentuk { v:1, hafal:[id doa terurut], u }. Data dari versi lebih baru = DIBLOK (tidak ditulis); muat yang kehabisan waktu = BELUM siap (bukan dianggap kosong, supaya tanda tersimpan tidak tertimpa). Menulis HANYA bila isi berubah. Ikut "Hapus semua data". Tombol "Hafal" (kelas hfr-hf yang SAMA dengan tombol Hafal ayat) di pembaca doa + progres "N dari 56 doa" di kartu + tanda "Hafal" di baris daftar. BELUM ikut cadangan/impor/sinkron (H11-2b) dan kartu ib.* BELUM keluar dari "Ulasan hari ini" (H11-2c). Id yang tidak ada di data doa tetap disimpan tetapi tidak dihitung (data bisa berasal dari versi aplikasi lain). Membalik: hapus blok ini, blok CSS OTH-6h11b-css, dan kembalikan 12 sambungan kecil di blok OTH-6h11a (lihat patch_oth6h11b.py). ===== */
+const HDH_KEY = 'dailylog:hafalan-doa:v1', HDH_V = 1, HDH_WAIT = 4000, HDH_UMAX = 4102444800000, HDH_MAX = 500;
+const hdpIdSah = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(id);
+function hdpClean(raw) {   // MURNI: masukan apa pun -> { data:{v,hafal,u}, buang, catatan } beku; hafal = id sah, unik, terurut, paling banyak HDH_MAX; buang = butir yang tidak ikut; tidak melempar, tidak mengubah masukan
+  const o = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : null, catatan = [];
+  if (raw !== null && raw !== undefined && !o) catatan.push('bukan_objek');
+  if (o && typeof o.v === 'number' && o.v > HDH_V) catatan.push('versi_baru');
+  const a = o && Array.isArray(o.hafal) ? o.hafal : null, rusak = o && o.hafal !== undefined && o.hafal !== null && !a ? 1 : 0;
+  const set = new Set(); (a || []).forEach(x => { if (hdpIdSah(x)) set.add(x); });
+  const urut = [...set].sort((p, q) => (p < q ? -1 : (p > q ? 1 : 0))), simpan = urut.slice(0, HDH_MAX);
+  const u = o && Number.isSafeInteger(o.u) && o.u >= 0 && o.u <= HDH_UMAX ? o.u : 0;   // waktu = bilangan bulat (ms)
+  return Object.freeze({ data: Object.freeze({ v: HDH_V, hafal: Object.freeze(simpan), u }), buang: ((a ? a.length : 0) - simpan.length) + rusak, catatan: Object.freeze(catatan) });
+}
+const hdpAda = (list, id) => Array.isArray(list) && hdpIdSah(id) && list.indexOf(id) >= 0;
+function hdpTandai(list, id) {   // MURNI: -> { ok, ubah, data } | { ok:false, kode: id_tak_sah | penuh }; tidak mengubah masukan
+  if (!hdpIdSah(id)) return Object.freeze({ ok: false, kode: 'id_tak_sah' });
+  const L = hdpClean({ hafal: list }).data.hafal;
+  if (L.indexOf(id) >= 0) return Object.freeze({ ok: true, ubah: false, data: L });
+  if (L.length >= HDH_MAX) return Object.freeze({ ok: false, kode: 'penuh' });
+  return Object.freeze({ ok: true, ubah: true, data: hdpClean({ hafal: L.concat([id]) }).data.hafal });
+}
+function hdpLepas(list, id) {
+  if (!hdpIdSah(id)) return Object.freeze({ ok: false, kode: 'id_tak_sah' });
+  const L = hdpClean({ hafal: list }).data.hafal;
+  if (L.indexOf(id) < 0) return Object.freeze({ ok: true, ubah: false, data: L });
+  return Object.freeze({ ok: true, ubah: true, data: Object.freeze(L.filter(x => x !== id)) });
+}
+const hdpBalik = (list, id) => (hdpAda(list, id) ? hdpLepas(list, id) : hdpTandai(list, id));
+function hdpHitung(list, B) {   // MURNI: (daftar id hafal, data doa dari hdaBangun) -> { hafal, total, persen, penuh } beku; hanya id yang ADA di data yang dihitung
+  const D = B && Array.isArray(B.doa) ? B.doa : [], L = hdpClean({ hafal: list }).data.hafal, h = D.filter(d => L.indexOf(d.id) >= 0).length;
+  return Object.freeze({ hafal: h, total: D.length, persen: hfhPersen(h, D.length), penuh: D.length > 0 && h === D.length });
+}
+function hdhProgTeks(pr, siap, blok) {   // MURNI: -> { m, teks, persen }; m = muat | blok | kosong | jalan | penuh | '' (data doa kosong)
+  if (!siap) return { m: 'muat', teks: 'Memuat tanda hafal…', persen: 0 };
+  if (blok) return { m: 'blok', teks: 'Catatan hafal doa dari versi aplikasi lebih baru, jadi tidak ditampilkan di sini.', persen: 0 };
+  if (!pr || !Number.isInteger(pr.total) || pr.total < 1) return { m: '', teks: '', persen: 0 };
+  if (pr.hafal <= 0) return { m: 'kosong', teks: 'Belum ada doa yang dihafal', persen: 0 };
+  if (pr.penuh) return { m: 'penuh', teks: 'Hafal semua ' + pr.total + ' doa', persen: 100 };
+  return { m: 'jalan', teks: pr.hafal + ' dari ' + pr.total + ' doa · ' + pr.persen + '%', persen: Math.max(0, Math.min(99, pr.persen | 0)) };
+}
+function hdaProgHtml(B, hf) {   // MURNI: hf = { siap, blok, ids } (undefined = tanpa baris progres)
+  if (!hf || typeof hf !== 'object') return '';
+  const x = hdhProgTeks(hdpHitung(hf.ids, B), !!hf.siap, !!hf.blok); if (!x.m) return '';
+  return '<div class="hfr-prog hda-prog" id="hdaProg" data-m="' + x.m + '">' + hfrProgIsi(x) + '</div>';
+}
+function hdaHfTombol(id, on, mati) {   // MURNI: tombol "Hafal" doa; id tak sah = teks kosong; kelas hfr-hf SAMA dengan tombol Hafal ayat
+  if (!hdpIdSah(id)) return '';
+  return '<div class="hda-hfrow"><button class="hfr-hf hda-hf' + (mati ? ' mati' : '') + '" type="button" data-q="hdaHf" data-id="' + esc(id) + '" data-fk="hda-hf" aria-pressed="' + (on ? 'true' : 'false') + '"' + (mati ? ' aria-disabled="true"' : '') + '>' + HFH_IC + '<span>Hafal<span class="hfr-sr"> doa ini</span></span></button></div>';
+}
+function hdhPesan(kode) {   // MURNI: kode kegagalan -> kalimat toast
+  if (kode === 'belum_siap') return 'Catatan hafal doa belum siap. Coba lagi sebentar.';
+  if (kode === 'versi_baru') return 'Catatan hafal doa ini dari versi aplikasi yang lebih baru, jadi tidak diubah di sini.';
+  if (kode === 'waktu') return 'Tanda hafal doa belum bisa disimpan: jam perangkat tidak wajar.';
+  if (kode === 'penuh') return 'Tanda hafal doa sudah penuh (maksimum ' + HDH_MAX + ').';
+  return 'Tanda hafal doa belum bisa disimpan.';
+}
+const HDH = { ready: false, loading: false, p: null, gen: 0, blocked: false, catatan: [], data: hdpClean(null).data };   // gen naik tiap "Hapus semua data": hasil muat yang datang terlambat dibuang
+STORES.hafalanDoa = { key: HDH_KEY, get: () => HDH.data }; dirty.hafalanDoa = false;   // khusus perangkat sampai H11-2b (ekspor/impor)
+function hdhLoad0() {
+  const g = HDH.gen; HDH.loading = true;
+  const lama = new Promise(r => setTimeout(() => r(undefined), HDH_WAIT));
+  return Promise.race([store.load(HDH_KEY), lama]).then(raw => {
+    if (g !== HDH.gen) return;
+    if (raw === undefined) { HDH.p = null; return; }   // waktu habis: BELUM siap
+    const r = hdpClean(raw); HDH.data = r.data; HDH.catatan = r.catatan.slice(); HDH.blocked = r.catatan.indexOf('versi_baru') >= 0; HDH.ready = true;
+  }).catch(() => { if (g === HDH.gen) HDH.p = null; }).then(() => { if (g === HDH.gen) HDH.loading = false; });
+}
+function hdhLoad() { if (!HDH.p) HDH.p = hdhLoad0(); return HDH.p; }
+async function hdhJalan(fn, now) {   // satu pintu tulis: muat dulu, jaga belum_siap/versi_baru/waktu, jalankan fn(hafal) -> hasil hdp*; tulis HANYA bila ok dan ubah
+  await hdhLoad();
+  const fail = kode => Object.freeze({ ok: false, kode });
+  if (!HDH.ready) return fail('belum_siap');
+  if (HDH.blocked) return fail('versi_baru');
+  const w = now === undefined ? Date.now() : now;
+  if (!(Number.isSafeInteger(w) && w >= 0 && w <= HDH_UMAX)) return fail('waktu');
+  const r = fn(HDH.data.hafal); if (!r.ok || !r.ubah) return r;
+  HDH.data = Object.freeze({ v: HDH_V, hafal: r.data, u: Math.max(w, HDH.data.u + 1) }); dirty.hafalanDoa = true; queueSave('hafalanDoa');
+  return r;
+}
+const hdhTandai = (id, now) => hdhJalan(h => hdpTandai(h, id), now);   // -> { ok, ubah, data } | { ok:false, kode } (id_tak_sah, penuh, belum_siap, versi_baru, waktu)
+const hdhLepas = (id, now) => hdhJalan(h => hdpLepas(h, id), now);
+const hdhBalik = (id, now) => hdhJalan(h => hdpBalik(h, id), now);
+function hdhState() { return Object.freeze({ ready: HDH.ready, loading: HDH.loading, blocked: HDH.blocked, dirty: dirty.hafalanDoa, catatan: HDH.catatan.slice(), jumlah: HDH.data.hafal.length, u: HDH.data.u }); }
+function hdhWipe() { HDH.gen++; HDH.data = hdpClean(null).data; HDH.blocked = false; HDH.catatan = []; HDH.ready = true; HDH.loading = false; HDH.p = Promise.resolve(); }   // dipanggil "Hapus semua data": sesudahnya flush menulis data kosong
+{ const baseHdhWipe = odWipe; odWipe = function () { hdhWipe(); return baseHdhWipe.apply(this, arguments); }; }
+function hdaHfKini() { return { siap: HDH.ready, blok: HDH.blocked, ids: HDH.ready ? HDH.data.hafal : [] }; }
+function hdaHfIds() { return HDH.ready && !HDH.blocked ? HDH.data.hafal : null; }
+function hdaHfApply() {   // pasang keadaan tersimpan ke kartu yang ada, tanpa gambar ulang (kolom cari dan fokus tidak terganggu)
+  try {
+    const r = $('#hdaBody'); if (!r) return;
+    const hf = hdaHfKini(), B = hdaB();
+    if (!HDA.id) {
+      const pg = r.querySelector('#hdaProg'), h = hdaProgHtml(B, hf);
+      if (pg && h) pg.outerHTML = h; else if (pg && !h) pg.remove();
+      const ls = r.querySelector('#hdaList'); if (ls) ls.innerHTML = hdaItems(B, HDA.cari, HDA.kat, hdaHfIds());
+      return;
+    }
+    const d = hdaCari(B, HDA.id), k = r.querySelector('.hda-hf'); if (!d || !k) return;
+    const on = hf.siap && !hf.blok && hf.ids.indexOf(d.id) >= 0, mati = !hf.siap || hf.blok;
+    k.setAttribute('aria-pressed', on ? 'true' : 'false'); k.classList.toggle('mati', mati);
+    if (mati) k.setAttribute('aria-disabled', 'true'); else k.removeAttribute('aria-disabled');
+    const m = r.querySelector('.hfr-meta'); if (m) m.innerHTML = hdaMetaHf(d, on);
+  } catch (e) { /* abaikan */ }
+}
+QACT.hdaHf = el => {
+  if (!hfvOn() || !HDA.id) return;
+  const id = el && el.dataset ? el.dataset.id : '';
+  if (id !== HDA.id || !hdaCari(hdaB(), id)) return;   // tombol basi atau doa tak ada: diam
+  if (!HDH.ready) { toast(hdhPesan('belum_siap')); hdhLoad().then(hdaHfApply); return; }
+  if (HDH.blocked) { toast(hdhPesan('versi_baru')); return; }
+  hdhBalik(id).then(r => { if (!r || !r.ok) toast(hdhPesan(r && r.kode)); hdaHfApply(); }, () => { toast(hdhPesan('')); hdaHfApply(); });
+};
+{ const baseHdaMount = hdaMount; hdaMount = function () { const r = baseHdaMount.apply(this, arguments); if (r && !HDH.ready) hdhLoad().then(hdaHfApply); return r; }; }   // muat tanda hafal sejak kartu terpasang, lalu aktifkan tombol
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h11b: Object.freeze({ key: HDH_KEY, clean: hdpClean, ada: hdpAda, tandaiMurni: hdpTandai, lepasMurni: hdpLepas, balikMurni: hdpBalik, hitung: hdpHitung, progTeks: hdhProgTeks, progHtml: hdaProgHtml, tombol: hdaHfTombol, pesan: hdhPesan, load: hdhLoad, get: () => HDH.data, tandai: hdhTandai, lepas: hdhLepas, balik: hdhBalik, state: hdhState, apply: hdaHfApply, aksi: data => QACT.hdaHf({ dataset: Object.assign({}, data) }), maks: HDH_MAX }) }));
+/* ===== OTH-6h11b-end ===== */
+/* ===== OTH-6h11c-begin (28 Nov 2026): Sinaps > Hafalan, H11-2c = kartu "Ulasan hari ini" dan kartu "Kartu buatan sendiri" DIBUANG dari tab (keputusan pemilik 28 Nov: "ulasan hari ini dan kartu buatan sendiri yang ada di tab hafalan buang saja"). Pola sama dengan H11-1 (deck doa): hanya TAMPILAN yang dibuang. Data jadwal (`dailylog:hafalan:v1`) dan kartu buatan (`dailylog:hafalan-buatan:v1`) TIDAK dihapus dan TIDAK ditulis; keduanya tetap ikut cadangan, impor, dan "Hapus semua data". `#hfvWrap` tetap ada sebagai elemen KOSONG TERSEMBUNYI karena Ruang hafal (hfrMount) memakainya sebagai tempat pasang. Menggantikan rencana lama H11-2c (kartu ib.* keluar dari Ulasan). Membalik: hapus blok ini. ===== */
+hfvMount = function () {   // kerangka tab diganti jangkar kosong tersembunyi (bukan kartu Ulasan); -> elemen jangkar, atau null; tidak melempar
+  try {
+    const root = $('#nwSinapsBody'), card = root && root.querySelector('.nw-card'); if (!card) return null;
+    const w = document.createElement('div'); w.id = 'hfvWrap'; w.hidden = true; w.setAttribute('aria-hidden', 'true');
+    card.replaceWith(w); return w;
+  } catch (e) { return null; }
+};
+hfkMount = function () {   // kartu "Kartu buatan sendiri" tidak dipasang lagi; sisa kartu (bila ada) dibuang; data tidak disentuh
+  try { const r = $('#nwSinapsBody'); if (r) r.querySelectorAll('#hfkBody').forEach(x => x.remove()); } catch (e) { /* abaikan */ }
+  return null;
+};
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h11c: Object.freeze({ hfv: hfvMount, hfk: hfkMount }) }));
+/* ===== OTH-6h11c-end ===== */
+/* ===== OTH-6h11d-begin (28 Nov 2026): Sinaps > Hafalan, H11-2b = tanda hafal DOA (H11-2a, `dailylog:hafalan-doa:v1`) IKUT cadangan JSON dan impor (`extra.hafalanDoa`) dan jalur SINKRON yang sama (pola OTH-6h4c). hdhSnap = salinan bersih beku untuk cadangan, atau null bila belum ada doa yang ditandai. hdhMergeIn = gabung MURNI = UNION id doa (komutatif, asosiatif, idempoten; hasil SAMA di kedua arah selama jumlahnya di bawah batas HDH_MAX; di batas, id lokal TIDAK pernah dibuang dan id file ditambah berurutan sampai penuh, sehingga dua perangkat yang sama-sama penuh dengan isi berbeda tidak konvergen: batas jujur, tidak terjangkau dengan 56 doa); `u` = yang terbesar dari dua sisi. KEPUTUSAN (sama dengan tanda hafal ayat): union TIDAK membawa "lepas tanda" antar perangkat; doa yang dilepas di satu perangkat bisa muncul lagi dari perangkat lain. Data lokal dari versi lebih baru (`HDH.blocked`) tidak diekspor dan tidak ditimpa. Toko ikut `exReady`/`exEnsure` (impor menunggu sampai tanda hafal doa selesai dimuat, supaya tidak ditimpa pemuatan). Membalik: hapus blok ini dan sambungan di app/001 (lihat patch_oth6h11d.py). ===== */
+function hdhSnap(data) {   // MURNI: data apa pun -> { v, hafal, u } bersih beku, atau null bila tidak ada doa yang ditandai
+  const d = hdpClean(data).data;
+  if (!d.hafal.length) return null;
+  return Object.freeze({ v: HDH_V, hafal: d.hafal, u: d.u });
+}
+function hdhMergeIn(cur, raw) {   // MURNI: -> { data, add, same, penuh, tak, baru } beku; add = id BARU di sini; same = id file yang sudah ada di sini; penuh = id file baru yang tidak muat karena batas HDH_MAX (id LOKAL tidak pernah dibuang; id file ditambah berurutan sampai penuh); tak = isian file dibuang karena tidak sah; baru = file dari versi lebih baru (isian sah tetap dibaca)
+  const c = hdpClean(cur).data, inc = hdpClean(raw), ada = new Set(c.hafal);
+  const baru = inc.data.hafal.filter(x => !ada.has(x)), ambil = baru.slice(0, Math.max(0, HDH_MAX - c.hafal.length));
+  return Object.freeze({
+    data: Object.freeze({ v: HDH_V, hafal: hdpClean({ hafal: c.hafal.concat(ambil) }).data.hafal, u: Math.max(c.u, inc.data.u) }),
+    add: ambil.length, same: inc.data.hafal.length - baru.length, penuh: baru.length - ambil.length,
+    tak: inc.buang, baru: inc.catatan.indexOf('versi_baru') >= 0
+  });
+}
+function hdhSnapOut() { return HDH.blocked ? null : hdhSnap(HDH.data); }   // data lokal dari versi lebih baru: tidak diekspor
+function exMergeDoa(src, r, apply) {   // dipanggil exMerge
+  r.exAdded = r.exAdded || 0; r.exSame = r.exSame || 0;
+  if (!src || typeof src !== 'object' || !src.hafalanDoa) return;
+  if (HDH.blocked) { r.hdBlok = 1; return; }   // data lokal dari versi lebih baru: tidak ditimpa
+  const m = hdhMergeIn(HDH.data, src.hafalanDoa);
+  r.hdAdd = (r.hdAdd || 0) + m.add; r.hdTak = (r.hdTak || 0) + m.tak; r.hdPenuh = (r.hdPenuh || 0) + m.penuh;
+  if (m.add) r.exAdded += m.add; else r.exSame++;
+  if (apply && (m.add || m.data.u !== HDH.data.u)) { HDH.data = m.data; dirty.hafalanDoa = true; queueSave('hafalanDoa'); hdaHfApply(); }   // `u` ikut maju walau isi sama, supaya dua perangkat konvergen; kartu yang terbuka ikut diperbarui
+}
+window.DL = Object.freeze(Object.assign({}, window.DL, { oth6h11d: Object.freeze({ snap: hdhSnap, mergeIn: hdhMergeIn, snapOut: hdhSnapOut, exMerge: exMergeDoa }) }));
+/* ===== OTH-6h11d-end ===== */
 /* ---------- aksi ---------- */
 const ibxRmSet = fn => { const rm = ibdb.pref.rm; fn(rm); rm.last = Date.now(); ibxSave(); ibxRender(); };   // mengubah apa pun: pengingat yang sudah lewat tidak ikut berbunyi
 QACT.ibxRmTg = b => {

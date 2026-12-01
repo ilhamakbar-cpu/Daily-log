@@ -4423,6 +4423,20 @@ button.ock-b:not(:disabled):active{transform:translate(-50%,-50%) scale(.97)}
 .hfr-mb .btn:active:not(.mati){transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){.hfr-mb .btn{transition:none}}
 /* ===== OTH-5c2d2c1-css-end ===== */
+/* ===== OTH-5c2d2c2c2a-css-begin (25 Nov 2026): Sinaps > Hafalan, 5c-2d-2c-2c-2a: isian rentang ayat + tombol Tandai/Lepas di judul surah (UI-ATURAN: memakai komponen .btn.sm yang ada dan gaya kolom .hfr-cari (tinggi 48 px, radius 8 px, huruf 16 px supaya HP tidak memperbesar halaman), jarak kisi 8/16 px, tanpa bayangan, tanpa animasi baru; warna hanya token yang ada: label --mute, galat --bad, rencana --teal; pesan galat tidak hanya warna: ada teks lengkap + aria-invalid; tombol mati redup 0,55 sama dengan tombol massal) ===== */
+.hfr-rt{display:flex;flex-direction:column;gap:8px;max-width:320px;margin:16px auto 0;text-align:left}
+.hfr-rt-l{font-size:calc(13px * var(--fs));line-height:1.5;color:var(--mute)}
+.hfr-rt-l span{font-variant-numeric:tabular-nums}
+.hfr-rt-in{display:block;width:100%;box-sizing:border-box;min-height:48px;padding:8px 12px;border:1px solid var(--rule);border-radius:8px;background:var(--raise);color:var(--ink);font-size:16px;font-family:inherit;font-variant-numeric:tabular-nums}
+.hfr-rt-in:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.hfr-rt-in[aria-invalid=true]{border:1.5px solid var(--bad)}
+.hfr-rt-b{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.hfr-rt-b .btn.mati{opacity:.55;cursor:default}
+.hfr-rt-e{margin:0;min-height:0;font-size:calc(13px * var(--fs));line-height:1.5;text-align:center;overflow-wrap:anywhere}
+.hfr-rt-e:empty{display:none}
+.hfr-rt-e[data-m=err]{color:var(--bad)}
+.hfr-rt-e[data-m=info]{color:var(--teal)}
+/* ===== OTH-5c2d2c2c2a-css-end ===== */
 /* ===== STL-1a-end ===== */
 #v-selfcare{--sc1:#d4684f;--sc1s:#fbe9e4;--sc2:var(--teal);--sc2s:#dcefec;--scr:16px;--scl:0 1px 2px rgba(19,33,31,.06),0 6px 18px rgba(19,33,31,.05)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) #v-selfcare{--sc1:#f0967f;--sc1s:#3a2420;--sc2s:#173432;--scl:0 1px 2px rgba(0,0,0,.35)}}
@@ -5154,3 +5168,276 @@ button.ock-b:not(:disabled):active{transform:translate(-50%,-50%) scale(.97)}
 #cspBox .btn[disabled]{opacity:.45}
 #cspBox .csp-more{margin-top:4px}
 /* ===== CSP-UI-end ===== */
+/* ===== OTH-6h1-css-begin (25 Nov 2026): Sinaps > Hafalan, H1: baris Bismillah (UI-ATURAN: kisi 8/12/16, tanpa bayangan, radius 0, garis pemisah 1 px yang sama dengan antar ayat; Arab lebih kecil daripada ayat supaya jelas bukan ayat; hanya token yang sudah ada). Membalik: hapus blok ini. ===== */
+.hfr-bsm{display:grid;gap:8px;margin:16px 0 0;padding:0 12px 16px;text-align:center;border-bottom:1px solid var(--rule)}
+.hfr-bsm .hfr-arab{text-align:center;font-size:calc(24px * var(--fs))}
+.hfr-bsm .hfr-lat,.hfr-bsm .hfr-id{text-align:center}
+/* ===== OTH-6h1-css-end ===== */
+/* ===== OTH-6h2b-css-begin (25 Nov 2026): Sinaps > Hafalan, H2b: baris rantai di judul surah (UI-ATURAN: satu baris teks, tanpa kotak, tanpa border, tanpa bayangan, radius 0, tanpa animasi; jarak kisi 8 px; ukuran, warna (--mute), lebar (280 px), dan rata tengah SAMA dengan teks "Hafal: ..." di atasnya supaya terbaca satu kelompok; hanya token yang sudah ada). Membalik: hapus blok ini. ===== */
+.hfr-rn{margin:8px auto 0;max-width:280px;font-size:calc(13px * var(--fs));line-height:1.5;color:var(--mute);text-align:center;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.hfr-nw{white-space:nowrap}   /* R3: angka, "ayat", dan rentang tidak terpecah antar baris */
+/* ===== OTH-6h2b-css-end ===== */
+/* ===== OTH-6h3-css-begin (25 Nov 2026): Sinaps > Hafalan, H3: tombol Latihan sambung ayat + isi lembar (UI-ATURAN: tanpa kotak, border, bayangan, radius, animasi baru; hanya token yang ada; tombol = .btn.sm yang ada; Arab = .hfr-arab dan nomor = .hfr-nn yang ada). Membalik: hapus blok ini. ===== */
+.hfr-sm{display:flex;justify-content:center;margin:16px auto 0}
+.smb-ay{display:grid;gap:8px;padding:8px 0}
+.smb-t{margin:8px 0 0;font-size:calc(13px * var(--fs));line-height:1.5;color:var(--mute);text-align:center}
+/* ===== OTH-6h3-css-end ===== */
+/* ===== OTH-6h3r1-css-begin (25 Nov 2026): Sinaps > Hafalan, H3-R1: nomor ayat di lembar Latihan sambung ayat mendapat latar yang sama dengan daftar ayat. Penyebab: token --nw1s hanya didefinisikan di #v-sinaps, sedangkan lembar berada di luarnya, jadi .hfr-nn tampil tanpa latar. Nilai DISALIN persis dari baris --nw1s milik #v-sinaps (#e8e8fb terang, #25254a gelap). UI-ATURAN: tanpa warna, border, bayangan, radius, atau animasi baru. Membalik: hapus blok ini. ===== */
+.smb-ay{--nw1s:#e8e8fb}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .smb-ay{--nw1s:#25254a}}
+:root[data-theme=dark] .smb-ay{--nw1s:#25254a}
+/* ===== OTH-6h3r1-css-end ===== */
+/* ===== OTH-6h4d-css-begin (25 Nov 2026): Sinaps > Hafalan, H4-3: kartu Ulangan hari ini (UI-ATURAN: kartu = .nw-card.hfv-card yang ada; baris surah = .hfr-row yang SAMA dengan daftar surah (radius 12, border 1 px, tanpa bayangan baru); judul kelompok = teks kecil --mute tanpa kotak; jarak kisi 8/16; tanpa animasi baru; hanya token yang ada). Membalik: hapus blok ini. ===== */
+.hfw-card .hfw-k{margin:16px 0 0;font:650 calc(13px * var(--fs))/1.4 var(--sans);color:var(--mute)}
+.hfw-l{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.hfw-card .hfw-t{margin:8px 0 0;font-size:calc(14px * var(--fs));line-height:1.5}
+/* ===== OTH-6h4d-css-end ===== */
+/* ===== OTH-6h5f-css (26 Nov 2026): ikon catatan per ayat + hitungan huruf di lembar (H5-3a). Radius 12, border 1px var(--rule), animasi 0,25 dtk, tanpa token baru. ===== */
+.hfr-cn{position:relative;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--rule);border-radius:12px;background:var(--raise);color:var(--mute);cursor:pointer;transition:transform .25s,background-color .25s,color .25s}
+.hfr-cn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hfr-cn:active{transform:scale(.96)}
+.hfr-cn.has{color:var(--teal);background:rgba(14,110,104,.10)}
+.hfr-cn.has::after{content:"";position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--teal)}
+.hfr-cn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.hfr-hd{gap:8px}
+.hci-c{margin:8px 0 0;font:500 calc(13px * var(--fs))/1.5 var(--sans);color:var(--mute)}
+.hci-c.is-lebih{color:var(--bad);font-weight:650}
+@media (prefers-reduced-motion:reduce){.hfr-cn{transition:none}}
+/* ===== OTH-6h5f-css-end ===== */
+/* ===== OTH-6h5g-css (26 Nov 2026): rangkuman catatan per surah (H5-3b). Radius 12, border 1px var(--rule), animasi 0,25 dtk. ===== */
+.hfr-cr{margin:8px 0 0}
+.hcr-l{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px;max-height:50vh;overflow-y:auto}
+.hcr-row{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--raise);color:var(--ink);text-align:left;cursor:pointer;transition:transform .25s,background-color .25s}
+.hcr-row:active{transform:scale(.98)}
+.hcr-row:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.hcr-t{flex:1 1 auto;min-width:0;font:400 calc(14px * var(--fs))/1.5 var(--sans);overflow-wrap:anywhere}
+.hfr-a.hcr-now{outline:2px solid var(--teal);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.hcr-row{transition:none}}
+/* ===== OTH-6h5g-css-end ===== */
+/* ===== OTH-6h6d-css-begin (26 Nov 2026): Sinaps > Hafalan, H6-3-1: kartu Pengingat harian (UI-ATURAN: kartu = .nw-card.hfv-card yang ada; sakelar tanpa bayangan; tombol hari memakai pola .nw-tab (terpilih = --ink / --on-ink); baris pengaturan dipisah garis 1 px --rule; target sentuh 44 px; hanya token yang ada; tanpa animasi). Membalik: hapus blok ini. ===== */
+.hpg-card .hpg-set{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:6px 0}
+.hpg-card .hpg-set + .hpg-set{border-top:1px solid var(--rule)}
+.hpg-card .hpg-sw{flex:none;position:relative;width:50px;height:30px;padding:0;border:2px solid var(--mute);border-radius:15px;background:transparent;cursor:pointer}
+.hpg-card .hpg-sw::before{content:"";position:absolute;inset:-9px -5px}
+.hpg-card .hpg-sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--mute)}
+.hpg-card .hpg-sw[aria-checked=true]{background:var(--ink);border-color:var(--ink)}
+.hpg-card .hpg-sw[aria-checked=true]::after{background:var(--on-ink);transform:translateX(20px)}
+.hpg-card .hpg-jam{width:auto;min-width:120px;min-height:44px}
+.hpg-card .hpg-hr{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+.hpg-card .hpg-hd{min-height:44px;padding:0;border:1px solid var(--rule);border-radius:12px;background:transparent;color:var(--ink);font:600 calc(13px * var(--fs))/1 var(--sans);cursor:pointer}
+.hpg-card .hpg-hd[aria-pressed=true]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+/* ===== OTH-6h6d-css-end ===== */
+/* ===== OTH-6h6e-css-begin (26 Nov 2026): Sinaps > Hafalan, H6-3-2: kartu jatuh tempo memakai kelas yang ada (.nw-card.hfv-card, .btn.sm); hanya jarak tombol. Perbaikan tampilan lain ditunda sampai tab Hafalan selesai (UI-SESUDAH-TAB). Membalik: hapus blok ini. ===== */
+.hpj-card .btn{margin-top:8px;min-height:44px}
+/* ===== OTH-6h6e-css-end ===== */
+/* ===== OTH-6h6f-css-begin (27 Nov 2026): Sinaps > Hafalan, H6-3-3: baris unduh kalender memakai .btn.sm dan .nw-fine yang ada; hanya jarak, garis pemisah 1 px --rule (pola .hpg-set), dan target sentuh 44 px; tanpa animasi. Membalik: hapus blok ini. ===== */
+.hpg-card .hpg-ics{margin-top:8px;padding-top:8px;border-top:1px solid var(--rule)}
+.hpg-card .hpg-ics .btn{min-height:44px;max-width:100%;white-space:normal}
+/* ===== OTH-6h6f-css-end ===== */
+/* ===== OTH-6h7b-css (27 Nov 2026): tajwid di layar (H7b-2). UI-ATURAN: ikon = ukuran dan gaya SAMA dengan .hfr-cn (radius 12, border 1px var(--rule), animasi .25 dtk); tanpa bayangan baru; legenda = daftar teks kecil + kotak warna 12 px (radius 4, bukan pil); sembilan rona teks (terang/gelap) diukur kontrasnya terhadap latar lembar. ===== */
+:root{--tj-hijau:#1d7c53;--tj-jingga:#a14c06;--tj-ungu:#7b3fa6;--tj-biru:#1f5fae;--tj-merah:#bf3f2b;--tj-marun:#8e1f2d;--tj-emas:#7a5f00;--tj-magenta:#a3265f;--tj-abu:#66726e}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--tj-hijau:#53c58f;--tj-jingga:#f0a04b;--tj-ungu:#c79cf0;--tj-biru:#7fb2f0;--tj-merah:#ef7b63;--tj-marun:#ff7b8b;--tj-emas:#d9b84a;--tj-magenta:#f08abd;--tj-abu:#8ba09a}}
+:root[data-theme=dark]{--tj-hijau:#53c58f;--tj-jingga:#f0a04b;--tj-ungu:#c79cf0;--tj-biru:#7fb2f0;--tj-merah:#ef7b63;--tj-marun:#ff7b8b;--tj-emas:#d9b84a;--tj-magenta:#f08abd;--tj-abu:#8ba09a}
+.tj-hijau{color:var(--tj-hijau)}.tj-jingga{color:var(--tj-jingga)}.tj-ungu{color:var(--tj-ungu)}.tj-biru{color:var(--tj-biru)}.tj-merah{color:var(--tj-merah)}.tj-marun{color:var(--tj-marun)}.tj-emas{color:var(--tj-emas)}.tj-magenta{color:var(--tj-magenta)}.tj-abu{color:var(--tj-abu)}
+.tj[class*=tj-u-]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.35em}
+.tj-u-hijau{text-decoration-color:var(--tj-hijau)}.tj-u-jingga{text-decoration-color:var(--tj-jingga)}.tj-u-ungu{text-decoration-color:var(--tj-ungu)}.tj-u-biru{text-decoration-color:var(--tj-biru)}.tj-u-merah{text-decoration-color:var(--tj-merah)}.tj-u-marun{text-decoration-color:var(--tj-marun)}.tj-u-emas{text-decoration-color:var(--tj-emas)}.tj-u-magenta{text-decoration-color:var(--tj-magenta)}.tj-u-abu{text-decoration-color:var(--tj-abu)}
+.tjw-ar{font-size:calc(28px * var(--fs));line-height:2.1}
+.tjw-lg{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px 16px}
+.tjw-lg li{display:flex;align-items:center;gap:8px;font-size:calc(14px * var(--fs));line-height:1.5;color:var(--ink)}
+.tj-sw{flex:0 0 auto;width:12px;height:12px;border-radius:4px;background:currentColor}
+.tjw-nol{margin:16px 0 0;color:var(--mute);font-size:calc(14px * var(--fs));line-height:1.5}
+.tjw-at{margin:24px 0 0;color:var(--mute);font-size:calc(13px * var(--fs));line-height:1.55}
+.tjw-at p{margin:0}
+.tjw-at a{color:var(--teal);text-decoration:underline;text-underline-offset:2px}
+.tjw-at details{margin:12px 0 0}
+.tjw-at summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.tjw-lic{margin:8px 0 0;white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}
+/* ===== OTH-6h7b-css-end ===== */
+/* ===== OTH-6h7c-css (27 Nov 2026): H7b-3, pilihan sumber teks Arab. UI-ATURAN: kontrol dua segmen = rupa SAMA dengan .yg-seg (radius 12, border 1px var(--rule), tombol 44 px, tanpa bayangan dan animasi baru); keterangan warna memakai .tjw-lg yang sudah ada. ===== */
+.hfr-tk{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:16px 0 0;padding:3px;border:1px solid var(--rule);border-radius:12px;background:var(--raise)}
+.hfr-tk button{min-height:44px;padding:0 8px;border:0;border-radius:9px;background:none;color:var(--mute);font:inherit;font-size:calc(14px * var(--fs))}
+.hfr-tk button[aria-pressed=true]{background:var(--teal);color:var(--on-teal)}
+.hfr-tkl{margin:16px 0 0;color:var(--mute);font-size:calc(13px * var(--fs));line-height:1.55}
+.hfr-tkl+.hfr-tk{margin-top:8px}
+.hfr-tkp{margin:12px 0 0;color:var(--mute);font-size:calc(14px * var(--fs));line-height:1.5}
+.hfr-arab .tj[class*=tj-u-]{text-underline-offset:.3em}
+.hfr-card .tjw-lg{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin:0 0 16px}
+.hfr-card .tjw-lg li{font-size:calc(13px * var(--fs))}
+/* ===== OTH-6h7c-css-end ===== */
+/* ===== OTH-6h7d-css (27 Nov 2026): H7b-5, huruf Arab Sinaps > Hafalan mengikuti pilihan "Jenis huruf Arab" di Ibadah (data-ibaf di akar; sama dengan --ibaf Ibadah). Bawaan = tidak ada aturan baru (huruf lama utuh). ===== */
+:root[data-ibaf=amiri] .hfr-arab,:root[data-ibaf=amiri] .hfz-arab{font-family:"Amiri Quran","Amiri","Noto Naskh Arabic","Traditional Arabic","Geeza Pro","Droid Arabic Naskh",serif}
+:root[data-ibaf=sch] .hfr-arab,:root[data-ibaf=sch] .hfz-arab{font-family:"Scheherazade New","Amiri","Noto Naskh Arabic","Traditional Arabic","Geeza Pro","Droid Arabic Naskh",serif}
+/* ===== OTH-6h7d-css-end ===== */
+/* ===== OTH-6h7e-css (27 Nov 2026): H7c, filter hukum tajwid. UI-ATURAN: tombol 44 px, radius 8, border 1px var(--rule) hanya saat dipilih, tanpa bayangan; ruas non-sorot = warna var(--mute) (kontras tetap terbaca), tanpa garis bawah. ===== */
+.tjw-sr{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 8px;border:1px solid transparent;border-radius:8px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background-color .2s,border-color .2s}
+.tjw-sr[aria-pressed=true]{border-color:var(--rule);background:var(--raise)}
+.tj.tj-off{color:var(--mute);text-decoration:none}
+/* ===== OTH-6h8b-css (27 Nov 2026): H8b, sakelar warna Latin. UI-ATURAN: ukuran dan rupa SAMA dengan .hpg-sw (50 x 30, radius 15 bukan token baru, knob 20 px), target sentuh 44 px lewat ::before, tanpa bayangan dan animasi. Membalik: hapus blok ini. ===== */
+.hfr-lsw{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;margin:8px 0 0;color:var(--ink);font-size:calc(14px * var(--fs));line-height:1.5;text-align:left}
+.hfr-sw{flex:none;position:relative;width:50px;height:30px;padding:0;border:2px solid var(--mute);border-radius:15px;background:transparent;cursor:pointer}
+.hfr-sw::before{content:"";position:absolute;inset:-9px -5px}
+.hfr-sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--mute)}
+.hfr-sw[aria-checked=true]{background:var(--ink);border-color:var(--ink)}
+.hfr-sw[aria-checked=true]::after{background:var(--on-ink);transform:translateX(20px)}
+/* ===== OTH-6h8b-css-end ===== */
+/* ===== OTH-6h8c-css-begin (28 Nov 2026): H8-R3, Latin di lembar Latihan sambung ayat. UI-ATURAN: tanpa kotak, border, bayangan, radius, animasi baru; memakai .hfr-lat yang ada (warna --teal), hanya ukuran dan jarak baris lebih besar karena Latin menjadi petunjuk utama. Membalik: hapus blok ini dan blok JS OTH-6h8c. ===== */
+.smb-ay .smb-lat{font-size:calc(18px * var(--fs));line-height:1.7}
+/* ===== OTH-6h8c-css-end ===== */
+/* ===== OTH-6h11a-css-begin (28 Nov 2026): Sinaps > Hafalan, H11-1 Ruang hafal doa. Kelas dipakai ulang dari Ruang hafal surah (hfr-*), jadi font Arab, ukuran, warna Latin dan arti SAMA; di sini hanya aturan tutup yang terikat id kartu + judul kelompok kategori. Token yang ada: --mute (judul kelompok), --rule. Tanpa radius, bayangan, atau animasi baru. ===== */
+#hdaBody:not([data-tt=baca]) .hfr-bk{display:block;justify-self:stretch}
+#hdaBody[data-tt=arab] .hfr-a:not(.buka) .hfr-arab,#hdaBody[data-tt=arab] .hfr-a:not(.buka) .hfr-lat,#hdaBody[data-tt=semua] .hfr-a:not(.buka) .hfr-arab,#hdaBody[data-tt=semua] .hfr-a:not(.buka) .hfr-lat,#hdaBody[data-tt=semua] .hfr-a:not(.buka) .hfr-id{display:none}
+.hda-kt{margin:12px 0 0}
+.hda-gh{display:flex;justify-content:space-between;gap:12px;margin:24px 0 0;font-size:calc(13px * var(--fs));font-weight:600;color:var(--mute)}
+.hda-gh span:last-child{font-weight:400}
+.hda-card .hfr-ay{margin-top:16px}
+.hda-f{line-height:1.55}
+.hda-nav .btn[disabled]{opacity:.45;cursor:default}
+/* ===== OTH-6h11a-css-end ===== */
+/* ===== OTH-6h11b-css-begin (28 Nov 2026): Sinaps > Hafalan, H11-2a tanda hafal doa. Tombol Hafal memakai kelas .hfr-hf yang SUDAH ada (radius 12, border 1 px, 44 px, gerak 0,25 dtk, mati bila gerak dikurangi); baris progres memakai .hfr-prog yang sudah ada. Di sini hanya jarak (kisi 16) dan tanda "Hafal" di baris daftar (teks teal, token --teal). Tanpa radius, bayangan, atau animasi baru. ===== */
+.hda-hfrow{display:flex;margin:16px 0 0}
+.hda-prog{margin-top:16px}
+.hda-hf-t{color:var(--teal);font-weight:600}
+/* ===== OTH-6h11b-css-end ===== */
+/* ===== OTH-6ui1-css-begin (28 Nov 2026): UI-akhir tab Hafalan part 1 = U01 tombol Simpan catatan mati tampak mati (opasitas .45, pola .ock-acts); U02 nomor ayat di daftar catatan diberi chip (token --nw1s hanya ada di #v-sinaps, lembar di luarnya, jadi didefinisikan di .hcr-l seperti .smb-ay); U03 tint ikon catatan = color-mix dengan --teal (ikut tema; cadangan rgba untuk peramban lama). Radius dan jarak tidak berubah. Membalik: hapus blok ini dan butir JS OTH-6ui1. ===== */
+#hciSimpan:disabled{opacity:.45;cursor:not-allowed}
+.hcr-l{--nw1s:#e8e8fb}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hcr-l{--nw1s:#25254a}}
+:root[data-theme=dark] .hcr-l{--nw1s:#25254a}
+.hcr-row .hfr-nn{flex:0 0 auto}
+.hfr-cn.has{background:rgba(14,110,104,.12);background:color-mix(in srgb,var(--teal) 14%,transparent)}
+/* ===== OTH-6ui1-css-end ===== */
+/* ===== OTH-6ui2-css-begin (28 Nov 2026): UI-akhir tab Hafalan part 2 = U06a penanda akhir ayat (U+06DD) memakai lingkaran CSS (huruf aslinya tetap di teks, hanya transparan; kotak kosong tanpa font Arab tidak tampak lagi); U07 baris tombol lembar Sambung ayat (penanda .smb-mk) menempel di bawah panel agar tombol jawab terlihat tanpa gulir pada ayat panjang. Radius dan token yang ada saja. Membalik: hapus blok ini dan butir JS OTH-6ui2. ===== */
+.hfr-ak{position:relative;display:inline-block;width:.8em;height:.8em;margin:0 .2em;overflow:hidden;vertical-align:-.1em;color:transparent}
+.hfr-ak::before{content:"";position:absolute;inset:.06em;border:1.5px solid var(--mute);border-radius:50%}
+#sheet .panel:has(.smb-mk) #shActs{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));z-index:1;margin:14px -18px calc(-18px - env(safe-area-inset-bottom));padding:12px 18px calc(18px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--rule)}
+/* ===== OTH-6ui2-css-end ===== */
+/* ===== OTH-6ui3-css-begin (28 Nov 2026): UI-akhir tab Hafalan part 3 = U10 + U11. Hari terpilih = tint teal 14% + tepi teal 2 px + teks --ink (bukan blok --ink penuh; 7 hari terpilih tidak lagi 7 blok gelap); baris sakelar notifikasi diberi garis pemisah 1 px --rule dan jarak 10 px seperti baris lain; ringkasan (#hpgRk) menjadi strip catatan (pola .hfv-n: radius 8, --nw1s) supaya tidak menumpuk dengan catatan kecil lain; sakelar (.hpg-sw dan .hfr-sw, rupa SAMA) tidak lagi pil: trek radius 12 (batas UI-ATURAN), kenop radius 8 (konsentris dengan trek 12 dikurangi tepi 2 dan jarak 3). Animasi mikro .25 dtk, mati pada prefers-reduced-motion. Membalik: hapus blok ini dan ganti teks label di JS. ===== */
+.hpg-card .hpg-hd{transition:background-color .25s,border-color .25s}
+.hpg-card .hpg-hd[aria-pressed=true]{background:var(--nw1s);background:color-mix(in srgb,var(--teal) 14%,var(--raise));color:var(--ink);border:2px solid var(--teal);font-weight:700}
+.hpg-card .hpg-hr + .hpg-set{margin-top:10px;border-top:1px solid var(--rule)}
+.hpg-card #hpgRk{margin:12px 0 0;padding:8px 12px;border-radius:8px;background:var(--nw1s);color:var(--ink);font-size:calc(14px * var(--fs));line-height:1.5}
+.hpg-card .hpg-sw,.hfr-sw{border-radius:12px}
+.hpg-card .hpg-sw::after,.hfr-sw::after{border-radius:8px}
+@media (prefers-reduced-motion:reduce){.hpg-card .hpg-hd{transition:none}}
+/* ===== OTH-6ui3-css-end ===== */
+/* ===== OTH-6ui4-css-begin (28 Nov 2026): UI-akhir tab Hafalan part 4 = U13. Lembar Sambung ayat (hanya yang memuat .smb-mk): tombol pertama non-primer (Tutup di soal, Selesai di jawab) = TERSIER tanpa garis (border transparan, tinggi tetap), teks --mute; Lupa = sekunder bergaris; Lancar dan Lihat ayat = primer, lebih lebar (flex 1.4). min-width 84 px (tersier 72 px) supaya tiga tombol muat satu baris pada 320 px. Transisi .25 dtk, mati pada prefers-reduced-motion. Membalik: hapus blok ini. ===== */
+#sheet .panel:has(.smb-mk) #shActs .btn{min-width:84px;transition:background-color .25s,border-color .25s,color .25s}
+#sheet .panel:has(.smb-mk) #shActs .btn:first-child:not(.primary){flex:0 0 auto;min-width:72px;border-color:transparent;background:transparent;color:var(--mute)}
+#sheet .panel:has(.smb-mk) #shActs .btn.primary{flex:1.4 1 auto}
+@media (prefers-reduced-motion:reduce){#sheet .panel:has(.smb-mk) #shActs .btn{transition:none}}
+/* ===== OTH-6ui4-css-end ===== */
+/* ===== OTH-6ui5-css-begin (28 Nov 2026): UI-akhir tab Hafalan part 5 = U14 + U13b. Hanya kepala surah (.hfr-jd yang memuat .hfr-nama). Grid 2 kolom: judul + meta kiri, nama Arab kanan; sisanya satu kolom, rata kiri. Isian rentang ayat + Tandai + Lepas satu baris mulai 360 px. Tombol: Latihan sambung ayat primer (teal), Tandai semua dan Tandai sekunder (bergaris), Kosongkan dan Lepas tersier (tanpa garis). Transisi .25 dtk, mati pada prefers-reduced-motion. Membalik: hapus blok ini. ===== */
+.hfr-jd:has(>.hfr-nama){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;margin:12px 0 0;text-align:left}
+.hfr-jd:has(>.hfr-nama)>*{grid-column:1/-1}
+.hfr-jd:has(>.hfr-nama)>h3{grid-column:1;grid-row:1;align-self:end;margin:0;overflow-wrap:anywhere}
+.hfr-jd:has(>.hfr-nama)>.hfr-meta{grid-column:1;grid-row:2;align-self:start;margin:2px 0 0}
+.hfr-jd:has(>.hfr-nama)>.hfr-nama{grid-column:2;grid-row:1/span 2;align-self:center;font-size:calc(30px * var(--fs));line-height:1.4;text-align:right}
+.hfr-jd:has(>.hfr-nama)>.hfr-prog{align-items:stretch;max-width:none;margin:12px 0 0;gap:6px}
+.hfr-jd:has(>.hfr-nama)>.hfr-tkl{margin:12px 0 0}
+.hfr-jd:has(>.hfr-nama)>.hfr-tkl+.hfr-tk{margin-top:6px}
+.hfr-jd:has(>.hfr-nama)>.hfr-rg{margin:12px 0 0;max-width:none;text-align:left;color:var(--ink)}
+.hfr-jd:has(>.hfr-nama)>.hfr-rgk{margin:0 0 0 -12px;justify-self:start}
+.hfr-jd:has(>.hfr-nama)>.hfr-rn{margin:2px 0 0;max-width:none;text-align:left}
+.hfr-jd:has(>.hfr-nama)>.hfr-mb{justify-content:flex-start;margin:12px 0 0}
+.hfr-jd:has(>.hfr-nama)>.hfr-rt{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:6px;max-width:none;margin:12px 0 0}
+.hfr-jd:has(>.hfr-nama) .hfr-rt-l,.hfr-jd:has(>.hfr-nama) .hfr-rt-e{grid-column:1/-1}
+.hfr-jd:has(>.hfr-nama) .hfr-rt-b{flex-wrap:nowrap;justify-content:flex-start}
+.hfr-jd:has(>.hfr-nama) .hfr-rt-in{text-overflow:ellipsis}
+.hfr-jd:has(>.hfr-nama)>.hfr-sm{justify-content:flex-start;margin:12px 0 0}
+.hfr-jd:has(>.hfr-nama) .btn{transition:background-color .25s,border-color .25s,color .25s,opacity .25s,transform .25s}
+.hfr-jd:has(>.hfr-nama) [data-q=hfrBkKosong],.hfr-jd:has(>.hfr-nama) [data-q=hfrRtLepas]{border-color:transparent;background:transparent;color:var(--mute)}
+.hfr-jd:has(>.hfr-nama) [data-q=smbBuka]{border-color:var(--teal);background:var(--teal);color:var(--on-teal)}
+@media (max-width:359px){.hfr-jd:has(>.hfr-nama)>.hfr-rt{grid-template-columns:minmax(0,1fr)}.hfr-jd:has(>.hfr-nama) .hfr-rt-b{flex-wrap:wrap}}
+@media (prefers-reduced-motion:reduce){.hfr-jd:has(>.hfr-nama) .btn{transition:none}}
+/* ===== OTH-6ui5-css-end ===== */
+/* ===== EMK-1-css-begin (29 Nov 2026): English Mastery > Kosakata, kartu kata. Radius maks 12px; token nw. Membalik: hapus blok ini. ===== */
+.emk-chips{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.emk-chip{min-height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:12px;background:transparent;color:var(--ink);font:600 calc(13px * var(--fs))/1.2 var(--sans);transition:background-color .25s,border-color .25s}
+.emk-chip[aria-pressed=true]{background:var(--nw1s,var(--rule));border-color:var(--nw1,var(--teal))}
+.emk-card{margin:14px 0 0;padding:20px 16px;border:1px solid var(--rule);border-radius:12px;background:var(--raise);box-shadow:0 1px 2px rgba(19,33,31,.06);text-align:center;min-height:180px;display:flex;flex-direction:column;justify-content:center;gap:8px}
+.emk-pos{margin:0;color:var(--mute);font-size:calc(12px * var(--fs))}
+.emk-w{margin:0;font:700 calc(30px * var(--fs))/1.2 var(--sans);overflow-wrap:anywhere}
+.emk-m{margin:0;font:600 calc(17px * var(--fs))/1.4 var(--sans);color:var(--ink)}
+.emk-ex{margin:6px 0 0;font-size:calc(15px * var(--fs));line-height:1.5;font-style:italic}
+.emk-exid,.emk-hint{margin:0;color:var(--mute);font-size:calc(13px * var(--fs));line-height:1.5}
+.emk-tools{margin:10px 0 0;display:flex;justify-content:center}
+.emk-sum{margin:14px 0 0}
+.emk-big{margin:0;font:700 calc(20px * var(--fs))/1.3 var(--sans)}
+.emk-bel{margin-top:8px}
+@media (prefers-reduced-motion:reduce){.emk-chip{transition:none}}
+/* ===== EMK-1-css-end ===== */
+/* ===== EMH-1-css-begin (29 Nov 2026): English Mastery > Hari ini, latihan hari ini. Radius maks 12px; token yang ada; target sentuh 44px. Membalik: hapus blok ini. ===== */
+.emh-tgl{margin:4px 0 0;color:var(--mute)}
+.emh-prog{margin:12px 0 0;font:700 calc(15px * var(--fs))/1.4 var(--sans)}
+.emh-steps{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.emh-step{width:100%;min-height:56px;padding:8px 12px;display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--rule);border-radius:12px;background:transparent;color:var(--ink);font:inherit;transition:background-color .2s,border-color .2s}
+.emh-step[aria-pressed=true]{background:var(--nw1s,var(--rule));border-color:var(--nw1,var(--teal))}
+.emh-box{flex:0 0 24px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border:2px solid var(--mute);border-radius:8px;font:700 calc(15px * var(--fs))/1 var(--sans)}
+.emh-step[aria-pressed=true] .emh-box{border-color:var(--nw1,var(--teal))}
+.emh-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.emh-t b{font:600 calc(15px * var(--fs))/1.4 var(--sans)}
+.emh-t span{color:var(--mute);font-size:calc(13px * var(--fs));line-height:1.5}
+.emh-sub{margin:20px 0 0;font:700 calc(15px * var(--fs))/1.4 var(--sans)}
+.emh-words{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.emh-w{padding:12px 16px;border:1px solid var(--rule);border-radius:12px;background:var(--raise)}
+.emh-wh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.emh-wh b{font:700 calc(20px * var(--fs))/1.3 var(--sans);overflow-wrap:anywhere}
+.emh-m{margin:4px 0 0;font:600 calc(15px * var(--fs))/1.5 var(--sans)}
+.emh-ex{margin:6px 0 0;font-size:calc(14px * var(--fs));line-height:1.5;font-style:italic}
+.emh-exid{margin:0;color:var(--mute);font-size:calc(13px * var(--fs));line-height:1.5}
+@media (prefers-reduced-motion:reduce){.emh-step{transition:none}}
+/* ===== EMH-1-css-end ===== */
+/* ===== EMG-2a-css-begin (29 Nov 2026): English Mastery > Hari ini, baris hari beruntun. Token yang ada; tanpa kotak baru. Membalik: hapus blok ini. ===== */
+.emg-st{margin:8px 0 0;display:flex;flex-direction:column;gap:2px;font-size:calc(14px * var(--fs));line-height:1.5}
+.emg-st b{font:700 calc(17px * var(--fs))/1.4 var(--sans)}
+.emg-st span{color:var(--mute)}
+.emg-st[data-m=muat],.emg-st[data-m=blok]{color:var(--mute)}
+/* ===== EMG-2a-css-end ===== */
+/* ===== EMG-3a-css-begin (30 Nov 2026): English Mastery > Hari ini, kartu tujuan belajar. Token yang ada; radius 8 px; tanpa animasi. ===== */
+#v-english .emt-opts,#v-english .emt-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#v-english .emt-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:44px;border-radius:8px}
+#v-english .emt-opt span{font-size:12px;color:var(--mute);font-weight:400}
+#v-english .emt-opt[aria-pressed=true]{background:var(--nw1s);border-color:var(--nw1);color:var(--ink)}
+#v-english .emt-jam{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:14px}
+#v-english .emt-jam input{min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--raise);color:var(--ink);padding:0 8px}
+#v-english .emt-telat{background:var(--nw2s);border-radius:8px;padding:12px;margin:0 0 12px;color:var(--ink)}
+#v-english .emt-lap{display:flex;flex-direction:column;gap:2px;margin:0 0 12px}
+#v-english .emt-lap span{font-size:14px;color:var(--mute)}
+/* ===== EMG-3a-css-end ===== */
+/* ===== EMG-3c-css-begin (30 Nov 2026): English Mastery > Kosakata, baris level. Token yang ada; tanpa animasi. Membalik: hapus blok ini. ===== */
+#v-english .emk-lv{margin:8px 0 0;color:var(--mute);font-size:calc(13px * var(--fs));line-height:1.5}
+/* ===== EMG-3c-css-end ===== */
+/* ===== EMC-1-css-begin (30 Nov 2026): English Mastery > Writing, tulis dan koreksi AI. Radius maks 12px; token yang ada; target sentuh 44px; animasi mikro 0,2 dtk. Membalik: hapus blok ini. ===== */
+.ewc-topik{margin:14px 0 0;padding:12px 16px;border:1px solid var(--rule);border-radius:12px;background:var(--raise)}
+.ewc-lbl{margin:0;color:var(--mute);font:600 calc(12px * var(--fs))/1.4 var(--sans)}
+.ewc-tp{margin:4px 0 0;font:600 calc(16px * var(--fs))/1.5 var(--sans);overflow-wrap:anywhere}
+.ewc-pj{margin:4px 0 0;color:var(--mute);font-size:calc(13px * var(--fs));line-height:1.5}
+.ewc-btns{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.ewc-lab{display:block;margin:16px 0 0;font:700 calc(15px * var(--fs))/1.4 var(--sans)}
+.ewc-ta{display:block;width:100%;min-height:160px;margin:8px 0 0;padding:12px;border:1.5px solid var(--rule);border-radius:12px;background:var(--raise);color:var(--ink);font:calc(16px * var(--fs))/1.5 var(--sans);resize:vertical;transition:border-color .2s}
+.ewc-ta:focus{border-color:var(--nw1,var(--teal));outline:none}
+.ewc-cnt{margin:6px 0 0;color:var(--mute);font-size:calc(12px * var(--fs))}
+.ewc-st{margin:10px 0 0;color:var(--mute);font-size:calc(13px * var(--fs));line-height:1.5}
+.ewc-st-no{color:var(--ink)}
+.ewc-res{margin:20px 0 0;padding:16px;border:1px solid var(--rule);border-radius:12px;background:var(--raise);outline:none}
+.ewc-ai{margin:0;color:var(--mute);font-size:calc(12px * var(--fs));line-height:1.5}
+.ewc-sum{margin:10px 0 0;font:600 calc(15px * var(--fs))/1.5 var(--sans)}
+.ewc-cefr{margin:8px 0 0;font-size:calc(14px * var(--fs));line-height:1.5}
+.ewc-cefr span{color:var(--mute);font-size:calc(12px * var(--fs))}
+.ewc-errs{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.ewc-err{padding:10px 12px;border:1px solid var(--rule);border-radius:12px}
+.ewc-pair{margin:0;font:600 calc(15px * var(--fs))/1.5 var(--sans);overflow-wrap:anywhere}
+.ewc-x{color:var(--bad);text-decoration:line-through}
+.ewc-v{color:var(--ok)}
+.ewc-why{margin:4px 0 0;color:var(--mute);font-size:calc(13px * var(--fs));line-height:1.5}
+.ewc-why i{font-style:normal;font-weight:700;margin-right:4px}
+.ewc-txt{margin:8px 0 0;padding:12px;border-radius:12px;background:var(--nw1s,var(--rule));font-size:calc(15px * var(--fs));line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){.ewc-ta{transition:none}}
+/* ===== EMC-1-css-end ===== */
+/* ===== EMC-2a-css-begin (30 Nov 2026): English Mastery > Writing, Buku kesalahan. Radius maks 12px; token yang ada; target sentuh 44px lewat .btn. Membalik: hapus blok ini. ===== */
+.ek-book{margin:24px 0 0}
+.ek-st{margin:8px 0 0;color:var(--mute);font-size:calc(14px * var(--fs));line-height:1.5}
+.ek-list{margin-top:8px}
+.ek-n{display:inline-block;margin-left:4px;padding:0 8px;border-radius:8px;background:var(--nw1s,var(--rule));color:var(--ink);font:700 calc(12px * var(--fs))/1.6 var(--sans)}
+.ek-acts{margin:8px 0 0;display:flex;justify-content:flex-end}
+/* ===== EMC-2a-css-end ===== */

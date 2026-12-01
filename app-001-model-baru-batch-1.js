@@ -220,6 +220,18 @@ const store = {
     return false;
   }
 };
+/* ===== OTF-BERSIH-begin (29 Nov 2026): tab Fokus sudah dihapus; sisa simpanannya (`dailylog:fokus:v1`, satu-satunya kunci yang pernah dipakai Fokus) DIBERSIHKAN setiap Ominia dibuka (permintaan pemilik: "hapus semuanya pas ominia sekali di buka"). Hanya kunci bernama persis di daftar FKS_SISA; tidak menulis apa pun; tanpa penanda (sesudah terhapus, pembukaan berikutnya tidak menemukan apa-apa). Mode mengikuti store.detect: artefak = window.storage.delete, selain itu localStorage.removeItem; galat apa pun diabaikan. Membalik: patch_otf_bersih.py --reverse. ===== */
+const FKS_SISA = Object.freeze(['dailylog:fokus:v1']);
+(function fksBersih() {
+  try {
+    if (window.storage && typeof window.storage.get === 'function') {   // mode artefak (sama dengan store.detect)
+      if (typeof window.storage.delete === 'function') FKS_SISA.forEach(k => { try { Promise.resolve(window.storage.delete(k)).catch(() => { /* abaikan */ }); } catch (e) { /* abaikan */ } });
+      return;
+    }
+    FKS_SISA.forEach(k => { try { localStorage.removeItem(k); } catch (e) { /* abaikan */ } });
+  } catch (e) { /* abaikan */ }
+})();
+/* ===== OTF-BERSIH-end ===== */
 const STORES = {
   d: { key: KEY, get: () => db }, w: { key: KEY_W, get: () => wdb },
   p: { key: KEY_P, get: () => pdb }, t: { key: KEY_T, get: () => tdb }, c: { key: KEY_C, get: () => cdb },
@@ -870,9 +882,9 @@ async function saveBackupFile(text) {
 }
 /* 106a-begin: cakupan cadangan JSON dan SINKRON untuk Bank ide, Seri, Statistik, Tes A/B (keputusan pemilik 31 Okt 2026). Disimpan di `extra` pada cadangan (versi tetap 4; berkas lama tanpa `extra` tetap terbaca; `extra` HILANG bila keempat toko kosong, jadi cadangan pengguna tanpa data itu tidak berubah). Gabung = tambah/perbarui per id (u terbesar menang), TIDAK menghapus. Rekaman suara ide (`au`) TIDAK ikut (hanya di perangkat). */
 let exQ = [];
-const exReady = () => { try { return !!(BNK.ready && TSX.ready && AB.ready && SR.ready && GY.ready && LY.ready && SK.ready && EV.ready && SHT.ready && spRdy && OD.ready && SBS.ready && SNS.ready && HFS.ready && HFB.ready && HFN.ready); } catch (e) { return false; } };   // STB-2a-3b, SNH-1c, OTH-1c, OTH-3b2, OTH-5c2c; T4d-1: try/catch (toko di app-012 dst belum didefinisikan bila skrip lambat dimuat = ReferenceError tak tertangkap)
+const exReady = () => { try { return !!(BNK.ready && TSX.ready && AB.ready && SR.ready && GY.ready && LY.ready && SK.ready && EV.ready && SHT.ready && spRdy && OD.ready && SBS.ready && SNS.ready && HFS.ready && HFB.ready && HFN.ready && HTS.ready && HCS.ready && HIS.ready && HDH.ready && EMGS.ready && EMTS.ready && EKS.ready); } catch (e) { return false; } };   // STB-2a-3b, SNH-1c, OTH-1c, OTH-3b2, OTH-5c2c; T4d-1: try/catch (toko di app-012 dst belum didefinisikan bila skrip lambat dimuat = ReferenceError tak tertangkap)
 function exEnsure() {   // toko dimuat malas (saat tab dibuka): tunggu sampai keempatnya siap (maks 6 detik)
-  return new Promise(res => { const t0 = Date.now(); (function w() { try { bnkLoad(); tsxLoad(); abLoad(); srLoad(); gyLoad(); lyLoad(); skLoad(); evLoad(); shtLoad(); odLoad(); sbsLoad(); snsLoad(); hfsLoad(); hfbLoad(); hfnLoad(); } catch (e) { /* abaikan */ } if (exReady() || Date.now() - t0 > 6000) res(exReady()); else setTimeout(w, 60); })(); });
+  return new Promise(res => { const t0 = Date.now(); (function w() { try { bnkLoad(); tsxLoad(); abLoad(); srLoad(); gyLoad(); lyLoad(); skLoad(); evLoad(); shtLoad(); odLoad(); sbsLoad(); snsLoad(); hfsLoad(); hfbLoad(); hfnLoad(); htsLoad(); hcsLoad(); hisLoad(); hdhLoad(); emgLoad(); emtLoad(); ekLoad(); } catch (e) { /* abaikan */ } if (exReady() || Date.now() - t0 > 6000) res(exReady()); else setTimeout(w, 60); })(); });
 }
 const exById = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 const exSortO = o => { const r = {}; Object.keys(o).sort().forEach(k => { r[k] = o[k]; }); return r; };
@@ -888,16 +900,23 @@ function exSnap() {   // urut per id supaya dua perangkat yang sudah sama mengha
   const hf = hfsSnapOut();   // OTH-1c
   const hb = hfbSnapOut();   // OTH-3b2
   const ht = hfnSnapOut();   // OTH-5c2c
+  const hg = htsSnapOut();   // OTH-6h4c
+  const hc = hcsSnapOut();   // OTH-6h5c
+  const hi = hisSnapOut();   // OTH-6h6c
+  const hd = hdhSnapOut();   // OTH-6h11d
+  const eg = emgSnapOut();   // EMG-2b
+  const et = emtSnapOut();   // EMG-3b
+  const ek = ekSnapOut();   // EMC-2b
   const ev = EV.u > 0 ? { det: { d: EV.det.d, t: EV.det.t }, used: EV.used.slice().sort(evUC), u: EV.u } : null;
   const sh = SHT.u > 0 && SHT.d === today() ? { d: SHT.d, u: SHT.u, ck: exSortO(SHT.ck), ai: exSortO(SHT.ai) } : null;
   const lbT = spDb.lib && spDb.lib.d === today();   // v107c
   const spo = (spDb.tk.length || spDb.bl.length || spDb.lv > 1 || lbT || spDb.del.length) ? { tk: spDb.tk.map(spTakeClean).filter(Boolean).sort(spMC), bl: spDb.bl.map(spTakeClean).filter(Boolean).sort(spMC), lv: spDb.lv } : null;
   if (spo && lbT) spo.lib = { d: spDb.lib.d, h: spDb.lib.h, c: spDb.lib.c, f: spDb.lib.f };
   if (spo && spDb.del.length) spo.del = spDb.del.slice().sort(spDC);   // v107d
-  if (!gy && !ly && !sk && !ev && !od && !sb && !sn && !hf && !hb && !ht && !sh && !spo && !ide.length && !TSX.items.length && !AB.tests.length && !AB.best.length && !SR.s.length && !Object.keys(SR.l).length && !Object.keys(SR.th).length && !BNK.del.length && !SR.del.length && !TSX.del.length && !AB.del.length) return undefined;
+  if (!gy && !ly && !sk && !ev && !od && !sb && !sn && !hf && !hb && !ht && !hg && !hc && !hi && !hd && !eg && !et && !ek && !sh && !spo && !ide.length && !TSX.items.length && !AB.tests.length && !AB.best.length && !SR.s.length && !Object.keys(SR.l).length && !Object.keys(SR.th).length && !BNK.del.length && !SR.del.length && !TSX.del.length && !AB.del.length) return undefined;
   const ex = { ideas: Object.assign({ items: ide, u: BNK.u }, BNK.del.length ? { del: BNK.del.slice().sort(spDC) } : {}), perf: Object.assign({ items: TSX.items.slice().sort(exById), u: TSX.u }, TSX.del.length ? { del: TSX.del.slice().sort(spDC) } : {}), ab: Object.assign({ tests: AB.tests.slice().sort(exById), best: AB.best.slice().sort(exById), u: AB.u }, AB.del.length ? { del: AB.del.slice().sort(spDC) } : {}), series: Object.assign({ s: SR.s.slice().sort(exById), l: exSortO(SR.l), th: exSortO(SR.th), u: SR.u }, SR.del.length ? { del: SR.del.slice().sort(spDC) } : {}) };
   if (gy) ex.gaya = gy; if (ly) ex.lanjut = ly;
-  if (sk) ex.skill = sk; if (ev) ex.prod = ev; if (sh) ex.shots = sh; if (od) ex.ootd = od; if (sb) ex.badan = sb; if (sn) ex.sinaps = sn; if (hf) ex.hafalan = hf; if (hb) ex.hafalanBuatan = hb; if (ht) ex.hafalanTanda = ht;   // SNH-1c, OTH-1c, OTH-3b2, OTH-5c2c
+  if (sk) ex.skill = sk; if (ev) ex.prod = ev; if (sh) ex.shots = sh; if (od) ex.ootd = od; if (sb) ex.badan = sb; if (sn) ex.sinaps = sn; if (hf) ex.hafalan = hf; if (hb) ex.hafalanBuatan = hb; if (ht) ex.hafalanTanda = ht; if (hg) ex.hafalanTgl = hg; if (hc) ex.hafalanCat = hc; if (hi) ex.hafalanIng = hi; if (hd) ex.hafalanDoa = hd; if (eg) ex.englishHari = eg; if (et) ex.englishTujuan = et; if (ek) ex.englishSalah = ek;   // SNH-1c, OTH-1c, OTH-3b2, OTH-5c2c
   if (spo) ex.speak = spo;
   return ex;
 }
@@ -969,6 +988,13 @@ function exMerge(src, r, apply) {
   exMergeHafalan(src, r, apply);   // OTH-1c
   exMergeBuatan(src, r, apply);   // OTH-3b2
   exMergeTanda(src, r, apply);   // OTH-5c2c
+  exMergeTgl(src, r, apply);   // OTH-6h4c
+  exMergeCat(src, r, apply);   // OTH-6h5c
+  exMergeIng(src, r, apply);   // OTH-6h6c
+  exMergeDoa(src, r, apply);   // OTH-6h11d
+  exMergeEnglish(src, r, apply);   // EMG-2b
+  exMergeTujuan(src, r, apply);   // EMG-3b
+  exMergeSalah(src, r, apply);   // EMC-2b
   if (apply) {
     if (ch.bnk) { queueSave('bnk'); bnkRefresh(); try { bnkTabPaint(); } catch (e) { /* abaikan */ } }
     if (ch.tsx) { queueSave('tsx'); tsxRefresh(); }
@@ -1166,10 +1192,37 @@ function importReview(text) {
   if (r.htAdd) L.push('Tanda hafal: ' + r.htAdd + ' ayat baru ditandai hafal di ' + r.htSurah + ' surah.');   // OTH-5c2c
   if (r.htTak) L.push('Dilewati: ' + r.htTak + ' isian tanda hafal di file karena tidak sah.');   // OTH-5c2c
   if (r.htBlok) L.push('Perhatian: tanda hafal di perangkat ini berasal dari versi aplikasi yang lebih baru, jadi isi cadangan untuk bagian itu tidak digabung.');   // OTH-5c2c
+  if (r.htgAdd) L.push('Catatan tanggal hafalan: ' + r.htgAdd + ' catatan baru di ' + r.htgHari + ' tanggal.');   // OTH-6h4c
+  if (r.htgTak) L.push('Dilewati: ' + r.htgTak + ' isian catatan tanggal hafalan di file karena tidak sah.');   // OTH-6h4c
+  if (r.htgBlok) L.push('Perhatian: catatan tanggal hafalan di perangkat ini berasal dari versi aplikasi yang lebih baru, jadi isi cadangan untuk bagian itu tidak digabung.');   // OTH-6h4c
+  if (r.hcAdd || r.hcUpd) L.push('Catatan ayat: ' + listIf([r.hcAdd && r.hcAdd + ' catatan baru', r.hcUpd && r.hcUpd + ' catatan diperbarui (versi di file lebih baru)']) + '.');   // OTH-6h5c
+  if (r.hcDel) L.push('Catatan ayat: ' + r.hcDel + ' catatan dihapus (sudah dihapus di file yang lebih baru).');   // OTH-6h5e
+  if (r.hcTanda) L.push('Catatan ayat: ' + r.hcTanda + ' tanda hapus baru (catatannya sudah tidak ada di perangkat ini).');   // OTH-6h5e
+  if (r.hcPenuh) L.push('Dilewati: ' + r.hcPenuh + ' catatan ayat baru karena penyimpanan catatan penuh (maksimum 1000).');   // OTH-6h5c
+  if (r.hcTak) L.push('Dilewati: ' + r.hcTak + ' isian catatan ayat di file karena tidak sah.');   // OTH-6h5c
+  if (r.hcBlok) L.push('Perhatian: catatan ayat di perangkat ini berasal dari versi aplikasi yang lebih baru, jadi isi cadangan untuk bagian itu tidak digabung.');   // OTH-6h5c
+  if (r.hiPakai) L.push('Pengingat hafalan: pengaturan dari file dipakai (lebih baru daripada di perangkat ini).');   // OTH-6h6c
+  if (r.hiTak) L.push('Catatan: ' + r.hiTak + ' isian pengaturan pengingat hafalan di file tidak sah, jadi memakai nilai bawaan.');   // OTH-6h6c
+  if (r.hiBlok) L.push('Perhatian: pengaturan pengingat hafalan di perangkat ini berasal dari versi aplikasi yang lebih baru, jadi isi cadangan untuk bagian itu tidak digabung.');   // OTH-6h6c
+  if (r.hdAdd) L.push('Tanda hafal doa: ' + r.hdAdd + ' doa baru ditandai hafal.');   // OTH-6h11d
+  if (r.hdTak) L.push('Dilewati: ' + r.hdTak + ' isian tanda hafal doa di file karena tidak sah.');   // OTH-6h11d
+  if (r.hdPenuh) L.push('Dilewati: ' + r.hdPenuh + ' tanda hafal doa baru karena penyimpanan tanda hafal doa penuh (maksimum 500).');   // OTH-6h11d
+  if (r.hdBlok) L.push('Perhatian: tanda hafal doa di perangkat ini berasal dari versi aplikasi yang lebih baru, jadi isi cadangan untuk bagian itu tidak digabung.');   // OTH-6h11d
+  if (r.egAdd) L.push('Hari latihan English: ' + r.egAdd + ' hari selesai baru.');   // EMG-2b
+  if (r.egTak) L.push('Dilewati: ' + r.egTak + ' isian hari latihan English di file karena tidak sah.');   // EMG-2b
+  if (r.egBlok) L.push('Perhatian: hari latihan English di perangkat ini berasal dari versi aplikasi yang lebih baru, jadi isi cadangan untuk bagian itu tidak digabung.');   // EMG-2b
+  if (r.etUbah) L.push('Tujuan belajar English: pengaturan dari file dipakai karena lebih baru dari yang di perangkat ini.');   // EMG-3b
+  if (r.etTak) L.push('Dilewati: ' + r.etTak + ' isian tujuan belajar English di file karena tidak sah.');   // EMG-3b
+  if (r.etBlok) L.push('Perhatian: tujuan belajar English di perangkat ini berasal dari versi aplikasi yang lebih baru, jadi isi cadangan untuk bagian itu tidak digabung.');   // EMG-3b
+  if (r.ekAdd || r.ekUpd) L.push('Buku kesalahan English: ' + (r.ekAdd || 0) + ' kesalahan baru' + (r.ekUpd ? ', ' + r.ekUpd + ' diperbarui' : '') + '.');   // EMC-2b
+  if (r.ekLepas) L.push('Buku kesalahan English: ' + r.ekLepas + ' kesalahan lama terlepas karena buku hanya menyimpan 200 terbaru.');   // EMC-2b
+  if (r.ekPot) L.push('Buku kesalahan English: ' + r.ekPot + ' kesalahan di file tidak masuk karena melebihi batas 200 terbaru.');   // EMC-2b
+  if (r.ekTak) L.push('Dilewati: ' + r.ekTak + ' isian buku kesalahan English di file karena tidak sah atau kembar.');   // EMC-2b
+  if (r.ekBlok) L.push('Perhatian: buku kesalahan English di perangkat ini berasal dari versi aplikasi yang lebih baru, jadi isi cadangan untuk bagian itu tidak digabung.');   // EMC-2b
   if (r.gDrop) L.push('Dilewati: ' + r.gDrop + ' makanan (nama kembar atau penyimpanan penuh).');
   if (r.mDrop) L.push('Perhatian: daftar makanan di perangkat ini untuk ' + r.mDrop + ' hari akan diganti mengikuti file (hari di file lebih baru).');
   if (!hasMerge(r)) L.push('\nTidak ada data baru yang bisa digabungkan.');
-  L.push('\nImpor hanya menggabungkan. Tidak ada data di perangkat ini yang dihapus.');
+  L.push(r.hcDel ? '\nImpor menggabungkan. Satu-satunya data di perangkat ini yang dihapus adalah catatan ayat yang sudah dihapus di file.' : '\nImpor hanya menggabungkan. Tidak ada data di perangkat ini yang dihapus.');   // OTH-6h5e
   openSheet({
     title: 'Periksa cadangan', note: L.join('\n'), pre: true,
     actions: [hasMerge(r) ? { label: 'Gabungkan', primary: true, fn: () => doImport(text) } : null, { label: 'Ubah isi', fn: () => actImport(text) }, closeBtn].filter(Boolean)
@@ -1180,7 +1233,7 @@ function doImport(text) {
   if (typeof r === 'string') { toast(r); return; }
   mdb.lastImport = Date.now(); queueSave('m');
   closeSheet();
-  toast(r.added + ' hari baru, ' + r.updated + ' diperbarui; ' + r.wAdded + ' pekan baru, ' + r.wUpdated + ' diperbarui' + (r.pSet || r.tAdded || r.cAdded ? '; ' + (r.pSet ? 'rencana, ' : '') + r.tAdded + ' latihan, ' + r.cAdded + ' ceklis' : '') + ((r.odAdd || 0) + (r.odUpd || 0) ? '; ' + ((r.odAdd || 0) + (r.odUpd || 0)) + ' catatan pakaian' : '') + ((r.sbAdd || 0) + (r.sbUpd || 0) ? '; ' + ((r.sbAdd || 0) + (r.sbUpd || 0)) + ' bagian badan dan warna' : '') + ((r.snAdd || 0) ? '; ' + r.snAdd + ' sesi Sinaps' : '') + (((r.hfAdd || 0) + (r.hfUpd || 0)) ? '; ' + ((r.hfAdd || 0) + (r.hfUpd || 0)) + ' kartu Hafalan' : '') + (((r.hbAdd || 0) + (r.hbUpd || 0)) ? '; ' + ((r.hbAdd || 0) + (r.hbUpd || 0)) + ' kartu buatan sendiri' : '') + ((r.htAdd || 0) ? '; ' + r.htAdd + ' ayat hafal' : ''));   // SNH-1c, OTH-1c, OTH-3b2, OTH-5c2c
+  toast(r.added + ' hari baru, ' + r.updated + ' diperbarui; ' + r.wAdded + ' pekan baru, ' + r.wUpdated + ' diperbarui' + (r.pSet || r.tAdded || r.cAdded ? '; ' + (r.pSet ? 'rencana, ' : '') + r.tAdded + ' latihan, ' + r.cAdded + ' ceklis' : '') + ((r.odAdd || 0) + (r.odUpd || 0) ? '; ' + ((r.odAdd || 0) + (r.odUpd || 0)) + ' catatan pakaian' : '') + ((r.sbAdd || 0) + (r.sbUpd || 0) ? '; ' + ((r.sbAdd || 0) + (r.sbUpd || 0)) + ' bagian badan dan warna' : '') + ((r.snAdd || 0) ? '; ' + r.snAdd + ' sesi Sinaps' : '') + (((r.hfAdd || 0) + (r.hfUpd || 0)) ? '; ' + ((r.hfAdd || 0) + (r.hfUpd || 0)) + ' kartu Hafalan' : '') + (((r.hbAdd || 0) + (r.hbUpd || 0)) ? '; ' + ((r.hbAdd || 0) + (r.hbUpd || 0)) + ' kartu buatan sendiri' : '') + ((r.htAdd || 0) ? '; ' + r.htAdd + ' ayat hafal' : '') + (((r.hcAdd || 0) + (r.hcUpd || 0)) ? '; ' + ((r.hcAdd || 0) + (r.hcUpd || 0)) + ' catatan ayat' : '') + ((r.hcDel || 0) ? '; ' + r.hcDel + ' catatan dihapus' : '') + ((r.hcTanda || 0) ? '; ' + r.hcTanda + ' tanda hapus' : '') + ((r.hiPakai || 0) ? '; pengaturan pengingat hafalan' : '') + ((r.hdAdd || 0) ? '; ' + r.hdAdd + ' doa hafal' : '') + ((r.egAdd || 0) ? '; ' + r.egAdd + ' hari latihan English' : '') + (((r.ekAdd || 0) + (r.ekUpd || 0)) ? '; ' + ((r.ekAdd || 0) + (r.ekUpd || 0)) + ' kesalahan English' : ''));   // OTH-6h5e   // SNH-1c, OTH-1c, OTH-3b2, OTH-5c2c
   renderData();
 }
 function actWipe() {

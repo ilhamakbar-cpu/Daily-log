@@ -677,12 +677,11 @@ IBX_PANEL.ingat = ibxRmPanel; IBX_READY.ingat = true;
 /* HANYA kerangka: tidak ada data baru, tidak ada penyimpanan, tidak ikut cadangan JSON. Isi tiap tab dikerjakan bertahap (rencana: PROGRESS-2, entri STYOTK-R0, IB3-R0, EM-R0). Pola tab sama dengan Self Care. */
 const NW_PAGES = {
   sinaps: { body: '#nwSinapsBody', aria: 'Bagian Sinaps', eb: 'Asah otak', name: 'Sinaps', tag: 'Latih otak, jaga ingatan',
-    lead: 'Latihan otak singkat tiap hari, hafalan dengan ulangan berjarak, fokus tanpa gangguan, dan tidur yang menjaga ingatan.',
+    lead: 'Latihan otak singkat tiap hari, hafalan dengan ulangan berjarak, dan tidur yang menjaga ingatan.',
     tabs: [
       ['hari', 'Hari ini', 'Rencana tahap OTL-7', 'Ringkasan Sinaps hari ini', ['Latihan yang sudah dan belum dikerjakan hari ini', 'Streak dan rekor pribadi', 'Skor Sinaps sendiri, terpisah dari skor Beranda']],
       ['latihan', 'Latihan', 'Rencana tahap OTL-1 sampai OTL-6', 'Latihan otak 5 sampai 10 menit', ['Waktu reaksi, rentang digit, Stroop, Corsi (balok), dan hitung cepat', 'N-Back, dengan catatan jujur soal bukti ilmiahnya', 'Tingkat kesulitan menyesuaikan, grafik, dan rekor']],
       ['hafalan', 'Hafalan', 'Rencana tahap OTH-1 sampai OTH-4', 'Hafalan dengan ulangan berjarak', ['Kartu muncul lagi tepat sebelum lupa', 'Deck dari doa, dzikir, dan surat pendek di Ibadah', 'Deck buatan sendiri dan istana memori (rute rumah)']],
-      ['fokus', 'Fokus', 'Rencana tahap OTF-1 sampai OTF-4', 'Mode fokus layar penuh', ['Timer pomodoro atau flow, layar tetap menyala', 'Jeda otomatis sebelum adzan, lanjut sesudahnya', 'Suara latar dan catatan menit fokus per hari']],
       ['tidur', 'Otak & tidur', 'Rencana tahap OTS-1 sampai OTS-4', 'Otak dan tidur', ['Batas kafein dihitung dari jam tidur Anda', 'Skor keteraturan tidur dari data Jurnal', 'Kuesioner singkat untuk kabut otak, dan info suplemen yang umum']]
     ] },
   dapper: { body: '#nwDapperBody', aria: 'Bagian Outfit', eb: 'Style & fashion', name: 'Outfit', tag: 'Tampil rapi tanpa ribet',
