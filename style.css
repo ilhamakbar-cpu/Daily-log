@@ -5473,3 +5473,27 @@ button.ock-b:not(:disabled):active{transform:translate(-50%,-50%) scale(.97)}
 .esp-vs .btn{flex:none;min-width:72px}
 .esp-vs .nw-fine{margin-top:8px}
 /* ===== EMS-5-css-end ===== */
+/* ===== EMS-6-css-begin (1 Des 2026): Speaking, pemilih suara online (memakai kelas .esp-vs milik EMS-5). Radius maks 12px; token :root yang ada. ===== */
+.esp-vs.esp-on{margin-top:16px}
+.esp-st{font-weight:600;color:var(--ink)}
+/* ===== EMS-6-css-end ===== */
+/* ===== EMS-8-css-begin (2 Des 2026): Speaking, mode Dengar dulu. Radius maks 12px; token :root yang ada; target sentuh 44px; tanpa animasi berulang. Membalik: alat/patch_ems8.py --reverse. ===== */
+.esp-dg{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0 0}
+.esp-dg-l{font:600 calc(14px * var(--fs)) var(--sans);color:var(--ink)}
+.esp-dg-r{display:flex;flex-wrap:wrap;gap:8px}
+.esp-dg .nw-fine{flex-basis:100%;margin:0}
+.esp-intip{display:flex;flex-direction:column;gap:2px;width:100%;min-height:44px;padding:8px 12px;border:1px dashed var(--rule);border-radius:8px;background:transparent;color:var(--ink);text-align:left;font:inherit;cursor:pointer;transition:background-color .2s}
+.esp-intip b{font:600 calc(14px * var(--fs)) var(--sans)}
+.esp-intip span{color:var(--mute);font-size:calc(13px * var(--fs));line-height:1.4}
+.esp-intip:hover{background:var(--raise)}
+.esp-intip:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.esp-m .btn.sm{margin:8px 8px 0 0}
+@media (prefers-reduced-motion:reduce){.esp-intip{transition:none}}
+/* ===== EMS-8-css-end ===== */
+
+/* ===== EMS-10-css-begin (2 Des 2026): Speaking, batang sisa waktu menunggu ucapan. Radius kecil, token :root yang ada, SATU kali jalan (bukan animasi berulang); mati bila prefers-reduced-motion. Membalik: alat/patch_ems10.py --reverse. ===== */
+.esp-sabar{height:3px;margin:8px 0 0;border-radius:2px;background:var(--rule);overflow:hidden}
+.esp-sabar i{display:block;height:100%;background:var(--teal);transform-origin:left center;animation:esp10-surut linear forwards}
+@keyframes esp10-surut{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.esp-sabar i{animation:none}}
+/* ===== EMS-10-css-end ===== */

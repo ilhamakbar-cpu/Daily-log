@@ -2389,11 +2389,11 @@ function espRiwayat(msgs, maks, budget) {   // MURNI: baris obrolan terbaru dulu
   return L.reverse().join('\n');
 }
 const espLv = level => typeof level === 'string' ? level.slice(0, 20).replace(/[^\w ]/g, '') : 'sedang';
-function espPromptSkenario(item, twist, terakhir, level) {   // MURNI: { system, user, max } untuk menyusun adegan baru
-  const it = espSkn(item) || ESP_BANK[0], tw = typeof twist === 'string' ? espStr(twist, 160) : '';
+function espPromptSkenario(bahan, twist, terakhir, level) {   // MURNI: { system, user, max } untuk menyusun adegan baru dari BAHAN acak (EMS-9; bukan lagi benih bank)
+  const B = esp9Rapi(bahan), tw = typeof twist === 'string' ? espStr(twist, 160) : '';
   const rc = (Array.isArray(terakhir) ? terakhir : []).slice(-6).map(x => espDefang(espStr(x, 60))).filter(Boolean);
-  const system = 'You design ONE short role-play scene for an Indonesian-speaking learner practising spoken English (target level: ' + espLv(level) + '). Invent a fresh, specific, realistic situation inspired by the SEED line, but change the place, the people and the details so it is not the obvious cliche. Reply with ONE JSON object and nothing else, keys: \"title\" (3 to 6 words, in Indonesian), \"role\" (who you play and where, in English, one sentence), \"opener\" (your first spoken line in English: 1 or 2 short natural sentences that end with a question to the learner; plain speech, no emojis, no stage directions).' + (rc.length ? ' Do not repeat these recent scenes: ' + rc.join('; ') + '.' : '');
-  return Object.freeze({ system, user: 'SEED: ' + it.peran + '\nTWIST: ' + (tw || 'none'), max: 400 });
+  const system = 'You design ONE short role-play scene for an Indonesian-speaking learner practising spoken English (target level: ' + espLv(level) + '). Build a fresh, specific, realistic situation from the INGREDIENTS the user lists (place, who you play, the learner goal, mood and an optional twist). Use every ingredient, add small concrete details (a name, an object, a small problem), and do NOT drift back to the usual cliches (cafe, airport, hotel check-in, job interview) unless the place line names them. Reply with ONE JSON object and nothing else, keys: \"title\" (3 to 6 words, in Indonesian), \"role\" (who you play and where, in English, one sentence), \"opener\" (your first spoken line in English: 1 or 2 short natural sentences that end with a question to the learner; plain speech, no emojis, no stage directions).' + (rc.length ? ' Do not repeat these recent scenes: ' + rc.join('; ') + '.' : '');
+  return Object.freeze({ system, user: 'PLACE: ' + B.tempat + '\nWHO YOU PLAY: ' + B.hubungan + '\nLEARNER GOAL: ' + B.tujuan + '\nMOOD: ' + B.suasana + '\nTWIST: ' + (tw || 'none'), max: 400 });
 }
 function espParseSkenario(d) {   // MURNI: jawaban AI -> adegan beku, atau null
   if (d === null || typeof d !== 'object' || Array.isArray(d)) return null;
@@ -2445,13 +2445,13 @@ function espStat(s, penuh) {   // kotak status: siapa yang sedang bicara
   if (s.galat) return '<div class="esp-stat esp-stat-no" role="status"><p>' + esc(s.galat.msg) + '</p><div class="ewc-btns">' + (espSistemGalat(s.galat.kode) ? '<button class="btn sm" type="button" data-q="espPeng" data-fk="esp-peng">Buka pengaturan AI</button>' : (typeof s.galat.ulang === 'number' || s.galat.ulang === 'ulasan' ? '<button class="btn sm primary" type="button" data-q="espUlang" data-fk="esp-ulang">Coba lagi</button>' : '')) + '</div></div>';
   let m = 'Siap.';
   if (s.run) m = s.ulas ? 'AI sedang menyusun ulasan…' : 'AI sedang berpikir…'; else if (penuh) m = 'Batas ' + ESP_GILIRAN_MAX + ' giliran tercapai. Tekan Selesai untuk melihat ulasan.';
-  else if (s.fase === 'ai-bicara') m = 'AI sedang berbicara…'; else if (s.fase === 'dengar') m = 'Giliranmu: bicaralah dalam bahasa Inggris…'; else if (s.fase === 'jeda') m = 'Obrolan dijeda.';
-  return '<div class="esp-stat" role="status" aria-live="polite"><p class="esp-st-t esp-f-' + (s.run ? 'mikir' : esc(s.fase)) + '">' + esc(m) + '</p>' + (s.fase === 'dengar' && !s.run ? '<p class="esp-live" id="espLive" lang="en">' + esc([s.hasil, s.interim].filter(Boolean).join(' ')) + '</p>' : '') + '</div>';
+  else if (s.fase === 'ai-bicara') m = 'AI sedang berbicara…'; else if (s.fase === 'dengar') m = s.tgu ? 'Masih mendengarkan. Lanjutkan bicara, atau tekan Selesai bicara untuk mengirim.' : 'Giliranmu: bicaralah dalam bahasa Inggris…'; else if (s.fase === 'jeda') m = 'Obrolan dijeda.';
+  return '<div class="esp-stat" role="status" aria-live="polite"><p class="esp-st-t esp-f-' + (s.run ? 'mikir' : esc(s.fase)) + '">' + esc(m) + '</p>' + (s.fase === 'dengar' && !s.run ? '<p class="esp-live" id="espLive" lang="en">' + esc(esp10Teks(s)) + '</p>' + (s.tgu ? '<p class="esp-sabar" aria-hidden="true"><i></i></p>' : '') : '') + '</div>';
 }
 function espHtml(s, rd) {   // MURNI terhadap s: semua teks lewat esc
   if (s.menyusun) return '<div class="nw-hd"><h3>Speaking</h3></div><div class="esp-stat" role="status" aria-live="polite"><p class="esp-st-t esp-f-mikir">AI sedang menyusun skenario baru…</p></div><div class="ewc-btns"><button class="btn" type="button" data-q="espKeluar" data-fk="esp-batal">Batal</button></div>';
   if (!s.skn) {
-    return '<div class="nw-hd"><h3>Speaking</h3></div><p class="nw-p">Ngobrol langsung dengan AI dalam bahasa Inggris, seperti percakapan sungguhan: AI bicara, kamu menjawab lewat mikrofon, AI membalas. Setiap obrolan memakai skenario acak yang berbeda.</p>' + espModeHtml(s) +
+    return '<div class="nw-hd"><h3>Speaking</h3></div><p class="nw-p">Ngobrol langsung dengan AI dalam bahasa Inggris, seperti percakapan sungguhan: AI bicara, kamu menjawab lewat mikrofon, AI membalas. Setiap obrolan memakai adegan baru yang disusun AI dari bahan acak (tempat, lawan bicara, tujuan, suasana), jadi tidak terpaku pada beberapa tema.</p>' + espModeHtml(s) +
       (rd.ok ? '' : '<p class="ewc-st ewc-st-no" role="status">' + esc(rd.msg) + '</p><div class="ewc-btns"><button class="btn sm" type="button" data-q="espPeng" data-fk="esp-peng">Buka pengaturan AI</button></div>') +
       '<div class="ewc-btns"><button class="btn primary" type="button" data-q="espAcak" data-fk="esp-go"' + (rd.ok ? '' : ' disabled') + '>Mulai obrolan acak</button></div>' +
       (espMicOk() ? '' : '<p class="nw-fine">Peramban ini belum mendukung pengenal suara, jadi jawaban harus diketik. Untuk latihan bicara, buka di Chrome atau Edge (Android dan komputer) atau Safari terbaru.</p>') +
@@ -2459,7 +2459,7 @@ function espHtml(s, rd) {   // MURNI terhadap s: semua teks lewat esc
   }
   const n = espGiliran(s.msgs), ck = espCek(s.teks), penuh = n >= ESP_GILIRAN_MAX, mik = espMicOk(), ket = !mik || !!s.ketik;
   let h = '<div class="nw-hd"><h3>' + esc(s.skn.t) + '</h3></div>' + espModeHtml(s);
-  h += '<ol class="esp-chat" aria-label="Obrolan">' + s.msgs.map((m, i) => '<li class="esp-m esp-' + (m.r === 'ai' ? 'ai' : 'u') + '"><p lang="en">' + esc(m.t) + '</p>' + (m.r === 'ai' ? '<button class="btn sm ghost" type="button" data-q="espDengar" data-v="' + i + '" data-fk="esp-dg-' + i + '">Dengar</button>' : '') +
+  h += '<ol class="esp-chat" aria-label="Obrolan">' + s.msgs.map((m, i) => '<li class="esp-m esp-' + (m.r === 'ai' ? 'ai' : 'u') + '">' + esp8Isi(s, m, i) +
     (m.fix ? '<p class="esp-fix" lang="en"><span class="ewc-x">' + esc(m.fix.salah) + '</span> → <span class="ewc-v">' + esc(m.fix.benar) + '</span><i>' + esc(m.fix.alasan) + '</i></p>' : '') + '</li>').join('') + (s.run ? '<li class="esp-m esp-ai" role="status"><p>…</p></li>' : '') + '</ol>';
   if (!s.akhir) {
     h += '<p class="ewc-cnt">Giliran ' + n + ' dari ' + ESP_GILIRAN_MAX + '</p>' + espStat(s, penuh);
@@ -2487,9 +2487,9 @@ function espHtml(s, rd) {   // MURNI terhadap s: semua teks lewat esc
   return h;
 }
 function espOn() { return curView === 'english' && nwTab.english === 'speaking'; }
-function espStopMic() { const r = ESP.rec; ESP.rec = null; ESP.mic = false; ESP.hasil = ''; ESP.interim = ''; if (r) { try { r.onresult = null; r.onend = null; r.onerror = null; r.stop(); } catch (e) { /* abaikan */ } } }
+function espStopMic() { esp10Bersih(); const r = ESP.rec; ESP.rec = null; ESP.mic = false; ESP.hasil = ''; ESP.interim = ''; if (r) { try { r.onresult = null; r.onend = null; r.onerror = null; r.stop(); } catch (e) { /* abaikan */ } } }
 function espStopSay() { ESP.tk++; if (ESP.wd) { clearTimeout(ESP.wd); ESP.wd = 0; } emkStop(); }
-function espJedaDiam() { espStopMic(); espStopSay(); if (ESP.skn && (ESP.fase === 'dengar' || ESP.fase === 'ai-bicara')) ESP.fase = 'jeda'; }   // hentikan suara dan mikrofon tanpa membuang obrolan
+function espJedaDiam() { esp10Selamat(); espStopMic(); espStopSay(); if (ESP.skn && (ESP.fase === 'dengar' || ESP.fase === 'ai-bicara')) ESP.fase = 'jeda'; }   // hentikan suara dan mikrofon tanpa membuang obrolan
 function espBatal() { if (!ESP.run && !ESP.menyusun) return; ESP.run = 0; ESP.menyusun = false; ESP.ulas = false; try { AI.cancel(); } catch (e) { /* abaikan */ } }   // obrolan ditutup atau dibatalkan saat AI masih bekerja: batalkan; jawaban yang terlambat dibuang (ESP.run tidak cocok)
 function espReset() { espBatal(); espStopMic(); espStopSay(); ESP.skn = null; ESP.msgs = []; ESP.teks = ''; ESP.akhir = null; ESP.run = 0; ESP.fase = 'diam'; ESP.gagal = 0; ESP.manual = false; ESP.ketik = false; ESP.galat = null; ESP.menyusun = false; ESP.ulas = false; }
 function espSay(text, lalu) {   // bicara lalu panggil lalu() SEKALI; tanpa suara/galat/penjaga waktu = lalu() tetap jalan
@@ -2503,7 +2503,7 @@ function espSay(text, lalu) {   // bicara lalu panggil lalu() SEKALI; tanpa suar
   } catch (e) { setTimeout(akhiri, 0); return false; }
 }
 function espSync() { const g = $('#espGo'); if (g) g.disabled = !espCek(ESP.teks).ok || !!ESP.run; }
-function espDrawLive() { const e = $('#espLive'); if (e) e.textContent = [ESP.hasil, ESP.interim].filter(Boolean).join(' '); }
+function espDrawLive() { const e = $('#espLive'); if (e) e.textContent = esp10Teks(ESP); }
 function espDraw() {
   const sec = $('#espBody'); if (!sec) return;
   const ae = document.activeElement, mine = ae && sec.contains(ae), fk = mine && ae.dataset ? ae.dataset.fk : null, sel = mine && ae.id === 'espTa' ? [ae.selectionStart, ae.selectionEnd] : null, n0 = sec.querySelectorAll('.esp-m').length;
@@ -2524,21 +2524,20 @@ function espMulaiDengar() {   // mikrofon menyala; ucapan terkirim otomatis saat
   const C = window.SpeechRecognition || window.webkitSpeechRecognition; if (typeof C !== 'function') { ESP.ketik = true; ESP.fase = 'diam'; espDraw(); return; }
   let r; try { r = new C(); r.lang = 'en-US'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = false; } catch (e) { ESP.ketik = true; ESP.fase = 'jeda'; toast('Mikrofon tidak bisa dimulai. Ketik saja jawabanmu'); espDraw(); return; }
   ESP.hasil = ''; ESP.interim = ''; ESP.fase = 'dengar'; const manual = ESP.manual; ESP.manual = false;
-  r.onresult = ev => { if (ESP.rec !== r) return; try { let f = '', t = ''; for (let i = 0; i < ev.results.length; i++) { const x = ev.results[i], s = x && x[0] ? String(x[0].transcript) : ''; if (x && x.isFinal) f += (f ? ' ' : '') + s; else t += (t ? ' ' : '') + s; } ESP.hasil = espBersih(f).trim(); ESP.interim = espBersih(t).trim(); espDrawLive(); } catch (e) { /* abaikan */ } };
+  r.onresult = ev => { if (ESP.rec !== r) return; try { let f = '', t = ''; for (let i = 0; i < ev.results.length; i++) { const x = ev.results[i], s = x && x[0] ? String(x[0].transcript) : ''; if (x && x.isFinal) f += (f ? ' ' : '') + s; else t += (t ? ' ' : '') + s; } ESP.hasil = espBersih(f).trim(); ESP.interim = espBersih(t).trim(); esp10Aktif(); espDrawLive(); } catch (e) { /* abaikan */ } };
   r.onerror = ev => {
     if (ESP.rec !== r) return; const k = ev && ev.error;
     if (k === 'not-allowed' || k === 'service-not-allowed' || k === 'audio-capture') {
-      espStopMic(); ESP.fase = 'jeda';
+      esp10Selamat(); espStopMic(); ESP.fase = 'jeda';
       if (manual || k === 'audio-capture') { ESP.ketik = true; toast(k === 'audio-capture' ? 'Mikrofon tidak ditemukan. Ketik saja jawabanmu' : 'Izin mikrofon ditolak. Ketik saja jawabanmu'); }
       else toast('Ketuk Bicara untuk menyalakan mikrofon');
       espDraw();
-    } else if (k === 'network') { espStopMic(); ESP.fase = 'jeda'; toast('Pengenal suara butuh internet. Coba lagi atau ketik'); espDraw(); }
+    } else if (k === 'network') { esp10Selamat(); espStopMic(); ESP.fase = 'jeda'; toast('Pengenal suara butuh internet. Coba lagi atau ketik'); espDraw(); }
   };
   r.onend = () => {
     if (ESP.rec !== r) return; ESP.rec = null; ESP.mic = false; const t = (ESP.hasil || ESP.interim || '').trim(); ESP.hasil = ''; ESP.interim = '';
-    if (ESP.fase !== 'dengar') { espDraw(); return; }
-    if (espCek(t).ok) { ESP.gagal = 0; espKirim(t); return; }
-    ESP.gagal++; if (ESP.gagal >= 2) { ESP.fase = 'jeda'; espDraw(); } else { espDraw(); setTimeout(() => { if (ESP.fase === 'dengar' && !ESP.rec) espMulaiDengar(); }, 250); }
+    if (ESP.fase !== 'dengar') { esp10Bersih(); espDraw(); return; }
+    esp10Usai(t);
   };
   ESP.rec = r; ESP.mic = true;
   try { emkStop(); r.start(); } catch (e) { espStopMic(); ESP.fase = 'jeda'; toast('Mikrofon tidak bisa dimulai'); }
@@ -2574,12 +2573,14 @@ function espMinta(asal) {   // minta balasan AI untuk ucapan di indeks asal
 QACT.espAcak = () => {
   if (ESP.run) return; const rd = AI.ready('english'); if (!rd.ok) { toast(rd.msg); return; }
   espReset(); emkStop();
-  const i = espAmbil(Math.random, ESP.pakai); ESP.pakai = ESP.pakai.length >= ESP_BANK.length ? [i] : ESP.pakai.concat([i]);
+  const bh = esp9Bahan(Math.random, ESP.bk); ESP.bk = esp9Catat(ESP.bk, bh.idx);   // EMS-9: bahan acak, tanpa benih bank
   const id = ++ESP.id; ESP.run = id; ESP.menyusun = true; espDraw();
-  const p = espPromptSkenario(ESP_BANK[i], espTwist(Math.random), ESP.terakhir, emkLevel());
+  const p = espPromptSkenario(bh, espTwist(Math.random), ESP.terakhir, emkLevel());
   espAsk({ page: 'english', task: 'speaking-skenario', system: p.system, user: p.user, json: true, max: p.max, timeout: 25000 }).then(r => {
     if (ESP.run !== id || r.code === 'cancelled') return;
-    const s = r.ok ? espParseSkenario(r.data) : null; ESP.run = 0; ESP.menyusun = false; espMulai(s || ESP_BANK[i]);
+    const s = r.ok ? espParseSkenario(r.data) : null; ESP.run = 0; ESP.menyusun = false;
+    if (s) { espMulai(s); return; }
+    const i = espAmbil(Math.random, ESP.pakai); ESP.pakai = ESP.pakai.length >= ESP_BANK.length ? [i] : ESP.pakai.concat([i]); espMulai(ESP_BANK[i]);   // cadangan: bank 35 tanpa ulang, hanya dipakai bila AI gagal
   });
 };
 QACT.espMode = b => { ESP.mode = espMd(b && b.dataset ? b.dataset.v : ''); espDraw(); };
@@ -2694,9 +2695,9 @@ function espBicara(text, lalu, paksa) {   // bicara per kalimat dengan jeda; lal
     const maju = () => {
       if (usai || ESP.tk !== tk) return;
       if (i >= bag.length) { akhiri(); return; }
-      const kal = bag[i++], u = new window.SpeechSynthesisUtterance(kal); u.lang = v && v.lang ? v.lang : 'en-US'; if (v) u.voice = v; u.rate = 0.95;
+      const kal = bag[i++], u = new window.SpeechSynthesisUtterance(kal); u.lang = v && v.lang ? v.lang : 'en-US'; if (v) u.voice = v; u.rate = ESP.o8rate > 0 ? ESP.o8rate : 0.95;
       const usaiKal = () => { if (usai || ESP.tk !== tk) return; if (i >= bag.length) akhiri(); else setTimeout(maju, espJedaMs(kal)); };
-      u.onend = usaiKal; u.onerror = usaiKal; syn.speak(u);
+      u.onstart = () => { ESP.o8b = true; }; u.onend = usaiKal; u.onerror = usaiKal; syn.speak(u);
     };
     ESP.wd = setTimeout(akhiri, Math.min(90000, 3000 + text.split(/\s+/).length * 600 + bag.length * 900)); maju(); return true;
   } catch (e) { setTimeout(akhiri, 0); return false; }
@@ -2710,3 +2711,306 @@ ESP.vid = '';
 { const baseEspWipe5 = odWipe; odWipe = function () { ESP.vid = ''; return baseEspWipe5.apply(this, arguments); }; }
 window.DL = Object.freeze(Object.assign({}, window.DL, { ems5: Object.freeze({ pecah: espPecah, jedaMs: espJedaMs, skor: espSkorSuara, daftar: espDaftarSuara, otomatis: espOtomatis, dipakai: espSuaraDipakai, html: espSuaraHtml, contoh: ESP_CONTOH, bagiMax: ESP_BAGI_MAX }) }));
 /* ===== EMS-5-end ===== */
+/* ===== EMS-7-begin (2 Des 2026): English Mastery > Speaking, SUARA AI ONLINE lewat Worker English (menggantikan EMS-6). Layanan gratis StreamElements kini menjawab 401 (butuh kunci API), jadi suara online EMS-6 tidak bisa dipakai. Sekarang tiap kalimat diminta ke rute POST /tts di Worker English milik pemilik (Cloudflare Workers AI, Deepgram Aura, 12 suara; kuota gratis harian Cloudflare), diputar lewat SATU elemen audio dari blob. Bukan Gemini: kuota gratis Gemini TTS hanya sekitar 10 permintaan per hari. Hanya memakai alamat dan token Worker halaman English (Pengaturan > AI per halaman); tanpa Worker siap, otomatis suara perangkat (EMS-5). Bila gagal, luring, atau belum bunyi dalam 8 dtk, sisa kalimat dibacakan suara perangkat. Pilihan suara hanya di memori. Menimpa espBicara, espStopSay, espSuaraHtml, QACT.espCoba milik EMS-2/EMS-5. Membalik: alat/patch_ems7.py <src> --reverse (mengembalikan blok EMS-6). ===== */
+const ESP6_MAKS = 300, ESP6_MULAI_MS = 8000, ESP6_REHAT_MS = 30000, ESP7_AMBIL_MS = 15000, ESP7_REHAT_KUOTA_MS = 60000, ESP7_REHAT_CFG_MS = 300000, ESP7_CACHE = 24, ESP7_MIN_B = 100, ESP7_MAKS_B = 3000000;
+const ESP6_SENYAP = 'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+const ESP6_SUARA = Object.freeze([['asteria', 'w', 'Amerika'], ['luna', 'w', 'Amerika'], ['stella', 'w', 'Amerika'], ['hera', 'w', 'Amerika'], ['athena', 'w', 'Inggris UK'], ['orion', 'p', 'Amerika'], ['arcas', 'p', 'Amerika'], ['perseus', 'p', 'Amerika'], ['orpheus', 'p', 'Amerika'], ['zeus', 'p', 'Amerika'], ['helios', 'p', 'Inggris UK'], ['angus', 'p', 'Irlandia']]
+  .map(a => Object.freeze({ id: a[0], jk: a[1], aksen: a[2], nm: a[0].charAt(0).toUpperCase() + a[0].slice(1) + ' (' + (a[1] === 'p' ? 'pria' : 'perempuan') + ', ' + a[2] + ')' })));
+const ESP6_W = /\b(waitress|hostess|stewardess|landlady|saleswoman|actress|woman|women|lady|girl|female|mother|mom|mum|grandmother|grandma|aunt|sister|wife|she|her|mrs|ms|miss|madam)\b/i;
+const ESP6_P = /\b(waiter|landlord|salesman|actor|man|men|gentleman|boy|male|father|dad|grandfather|grandpa|uncle|brother|husband|he|his|him|mr|sir)\b/i;
+const esp6Cari = id => ESP6_SUARA.filter(v => v.id === id)[0] || null;
+function esp6Potong(kal, maks) {   // MURNI: satu kalimat -> potongan <= maks huruf (batas URL layanan); tanda markdown dibuang; potong di koma atau spasi, terpaksa di tengah kata bila tidak ada
+  const m = Number.isInteger(maks) && maks >= 20 ? maks : ESP6_MAKS, out = [];
+  let t = typeof kal === 'string' ? kal.replace(/[*_`~#<>]+/g, ' ').replace(/\s+/g, ' ').trim() : '';
+  while (t.length > m) {
+    const w = t.slice(0, m + 1), c = Math.max(w.lastIndexOf(', '), w.lastIndexOf('; '), w.lastIndexOf(': '));
+    let k = c >= m * 0.4 ? c + 1 : w.lastIndexOf(' ');
+    if (k < m * 0.3) k = m;
+    out.push(t.slice(0, k).trim()); t = t.slice(k).trim();
+  }
+  if (t) out.push(t);
+  return out;
+}
+function esp6Hash(s) { const t = typeof s === 'string' ? s : ''; let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h; }   // MURNI: bilangan bulat tak negatif, tetap untuk teks yang sama
+function esp6Jk(peran) {   // MURNI: 'w' (perempuan), 'p' (pria), atau '' bila tidak jelas atau bertentangan; hanya kata yang eksplisit
+  const t = typeof peran === 'string' ? peran : '', w = ESP6_W.test(t), p = ESP6_P.test(t);
+  return w && !p ? 'w' : p && !w ? 'p' : '';
+}
+function esp6Otomatis(skn) {   // MURNI: id suara tetap untuk satu adegan (judul + peran); jenis kelamin eksplisit di peran dihormati
+  const s = skn && typeof skn === 'object' ? skn : {}, jk = esp6Jk(s.peran), kunci = String(s.t == null ? '' : s.t) + '|' + String(s.peran == null ? '' : s.peran);
+  const pool = ESP6_SUARA.filter(v => !jk || v.jk === jk), p = pool.length ? pool : ESP6_SUARA;
+  return p[esp6Hash(kunci) % p.length].id;
+}
+function esp7Badan(id, teks) {   // MURNI: badan JSON permintaan /tts untuk satu potongan teks, atau null (suara tak dikenal / teks kosong / bukan teks)
+  const v = esp6Cari(id), t = typeof teks === 'string' ? teks.replace(/\s+/g, ' ').trim() : '';
+  if (!v || !t || t.length > ESP6_MAKS) return null;
+  return JSON.stringify({ text: t, voice: v.id });
+}
+function esp7Tujuan() {   // alamat /tts + header Worker English (HANYA isian halaman English), atau null bila belum siap
+  if (typeof AIPS === 'undefined' || !AIPS.ready || AIPS.blocked) return null;
+  if (!aiPgReady('english').ok) return null;
+  const h = aiPgHead({ page: 'english' }), u = aiPgUrl(h.url); if (!u) return null;
+  const hd = Object.assign({}, h.h); delete hd['X-DL-Model'];
+  return { url: u.origin + '/tts', h: hd };
+}
+function esp7Kode(status, teks) {   // MURNI: status HTTP + teks galat Worker -> 'cfg' (token/alamat/binding salah), 'kuota' (terlalu sering), atau 'gagal'
+  const s = Number(status), t = typeof teks === 'string' ? teks : '';
+  if (s === 401 || s === 403 || s === 404 || s === 415 || /Binding AI|belum dipasang|tidak diizinkan|Token perangkat/i.test(t)) return 'cfg';
+  if (s === 429) return 'kuota';
+  return 'gagal';
+}
+const ESP7C = new Map();   // cache blob (id|teks) -> Blob, paling banyak ESP7_CACHE; ulang dengar tidak memakai kuota lagi
+function esp7Simpan(k, b) { if (ESP7C.has(k)) ESP7C.delete(k); ESP7C.set(k, b); while (ESP7C.size > ESP7_CACHE) ESP7C.delete(ESP7C.keys().next().value); }
+async function esp7Ambil(id, kal) {   // -> Blob audio satu potongan; galat = Error dengan .kode ('cfg' | 'kuota' | 'gagal' | 'format')
+  const gal = (kode, m) => { const e = new Error(m || kode); e.kode = kode; return e; };
+  const k = id + '|' + kal;
+  if (ESP7C.has(k)) { const b = ESP7C.get(k); esp7Simpan(k, b); return b; }
+  const tj = esp7Tujuan(), bd = esp7Badan(id, kal);
+  if (!tj || !bd) throw gal('cfg', 'Worker English belum siap');
+  const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), ESP7_AMBIL_MS) : 0;
+  try {
+    let r;
+    try { r = await fetch(tj.url, { method: 'POST', headers: tj.h, body: bd, cache: 'no-store', signal: ac ? ac.signal : undefined }); } catch (e) { throw gal('gagal', 'jaringan'); }
+    if (!r.ok) { let t = ''; try { t = await r.text(); } catch (e) { /* abaikan */ } throw gal(esp7Kode(r.status, t), 'HTTP ' + r.status); }
+    const ct = String(r.headers.get('content-type') || '');
+    if (!/^audio\//i.test(ct)) throw gal('format', 'bukan audio');
+    const b = await r.blob();
+    if (!b || b.size < ESP7_MIN_B || b.size > ESP7_MAKS_B) throw gal('format', 'ukuran audio tidak wajar');
+    esp7Simpan(k, b); return b;
+  } finally { if (tm) clearTimeout(tm); }
+}
+function esp6Dipakai(skn) { return esp6Cari(ESP.von) ? ESP.von : esp6Otomatis(skn); }   // pilihan pemelajar bila sah; selain itu otomatis per adegan
+function esp6Boleh(paksa) {   // boleh mencoba suara online? tidak bila: sakelar Suara AI mati (kecuali paksa), memilih suara perangkat, tanpa elemen Audio, luring, Worker English belum siap, atau baru gagal (30 dtk; 60 dtk terlalu sering; 5 menit salah pengaturan)
+  if (!paksa && !ESP.suara) return false;
+  if (ESP.sumber === 'perangkat' || typeof window.Audio !== 'function' || !espDaring() || !esp7Tujuan()) return false;
+  if (ESP.o6gagal && Date.now() - ESP.o6gagal < (ESP.o6rehat || ESP6_REHAT_MS)) return false;
+  return true;
+}
+function esp6Elemen() { if (!ESP.au) { try { ESP.au = new window.Audio(); ESP.au.preload = 'auto'; } catch (e) { ESP.au = null; } } return ESP.au; }   // SATU elemen dipakai ulang (iOS: izin bunyi dari ketukan pertama berlaku untuk elemen yang sama)
+function esp7Bebas() { if (ESP.bu) { try { URL.revokeObjectURL(ESP.bu); } catch (e) { /* abaikan */ } ESP.bu = ''; } }
+function esp6Lepas() { const a = ESP.au; if (ESP.at) { clearTimeout(ESP.at); ESP.at = 0; } if (!a) { esp7Bebas(); return; } try { a.onended = null; a.onerror = null; a.onplaying = null; a.pause(); } catch (e) { /* abaikan */ } esp7Bebas(); }
+function esp6Buka() { const a = esp6Elemen(); if (!a || ESP.auBuka) return; ESP.auBuka = true; try { a.src = ESP6_SENYAP; const p = a.play(); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch (e) { /* abaikan */ } }
+document.addEventListener('click', ev => { const t = ev.target; if (!ESP.auBuka && t && typeof t.closest === 'function' && t.closest('#espBody')) esp6Buka(); }, true);   // hanya di dalam tab Speaking (tidak mengganggu musik lain)
+{ const baseBicara6 = espBicara;
+  espBicara = function (text, lalu, paksa, opsi) {   // opsi: { id } = paksa suara online tertentu; { perangkat: true } = paksa suara perangkat
+    esp6Lepas();
+    const o = opsi && typeof opsi === 'object' ? opsi : {};
+    if (o.perangkat === true || typeof text !== 'string' || !text || !esp6Boleh(paksa)) return baseBicara6.call(this, text, lalu, paksa);
+    const bag = espPecah(text).reduce((h, k) => h.concat(esp6Potong(k)), []), a = esp6Elemen();
+    if (!bag.length || !a) return baseBicara6.call(this, text, lalu, paksa);
+    const id = esp6Cari(o.id) ? o.id : esp6Dipakai(ESP.skn), tk = ++ESP.tk, pro = []; let usai = false, i = 0;
+    if (ESP.wd) { clearTimeout(ESP.wd); ESP.wd = 0; }
+    try { if (emkTtsOk()) window.speechSynthesis.cancel(); } catch (e) { /* abaikan */ }
+    const akhiri = () => { if (usai || ESP.tk !== tk) return; usai = true; esp6Lepas(); if (ESP.wd) { clearTimeout(ESP.wd); ESP.wd = 0; } lalu(); };
+    const cadangan = kode => {   // online gagal: sisa kalimat (termasuk yang gagal) diucapkan suara perangkat; lalu() tetap dipanggil SEKALI oleh jalur perangkat
+      if (usai || ESP.tk !== tk) return; usai = true; esp6Lepas(); if (ESP.wd) { clearTimeout(ESP.wd); ESP.wd = 0; }
+      ESP.o6gagal = Date.now(); ESP.o6rehat = kode === 'cfg' ? ESP7_REHAT_CFG_MS : kode === 'kuota' ? ESP7_REHAT_KUOTA_MS : ESP6_REHAT_MS;
+      ESP.o6info = kode === 'cfg' ? 'cfg' : kode === 'kuota' ? 'kuota' : 'gagal';
+      baseBicara6.call(null, bag.slice(i).join(' '), lalu, paksa);
+      if ($('#espBody') && !ESP.skn) espDraw();
+    };
+    const ambil = j => { if (!pro[j]) { pro[j] = esp7Ambil(id, bag[j]); pro[j].catch(() => {}); } return pro[j]; };
+    const maju = () => {
+      if (usai || ESP.tk !== tk) return;
+      if (i >= bag.length) { akhiri(); return; }
+      const kal = bag[i]; let beres = false;
+      const gagal = kode => { if (beres || usai || ESP.tk !== tk) return; beres = true; cadangan(kode); };
+      if (ESP.at) clearTimeout(ESP.at);
+      ESP.at = setTimeout(() => gagal('gagal'), ESP7_AMBIL_MS + 2000);
+      ambil(i).then(blob => {
+        if (beres || usai || ESP.tk !== tk) return;
+        esp7Bebas(); let u = ''; try { u = URL.createObjectURL(blob); } catch (e) { gagal('format'); return; }
+        ESP.bu = u;
+        a.onplaying = () => { ESP.o8b = true; if (ESP.at) { clearTimeout(ESP.at); ESP.at = 0; } };
+        a.onended = () => { if (beres || usai || ESP.tk !== tk) return; beres = true; if (ESP.at) { clearTimeout(ESP.at); ESP.at = 0; } ESP.o6info = 'ok'; i++; if (i >= bag.length) akhiri(); else setTimeout(maju, espJedaMs(kal)); };
+        a.onerror = () => gagal('gagal');
+        if (ESP.at) clearTimeout(ESP.at);
+        ESP.at = setTimeout(() => gagal('gagal'), ESP6_MULAI_MS);
+        if (i + 1 < bag.length) ambil(i + 1);   // ambil kalimat berikutnya selagi yang ini bunyi
+        try { a.src = u; const p = a.play(); if (p && typeof p.catch === 'function') p.catch(() => gagal('gagal')); } catch (e) { gagal('gagal'); }
+      }, e => gagal(e && e.kode ? e.kode : 'gagal'));
+    };
+    ESP.wd = setTimeout(akhiri, Math.min(90000, 5000 + text.split(/\s+/).length * 600 + bag.length * 3000 + bag.length * ESP7_AMBIL_MS / 3));
+    maju(); return true;
+  };
+}
+{ const baseStop6 = espStopSay; espStopSay = function () { esp6Lepas(); return baseStop6.apply(this, arguments); }; }
+function esp6Html(s) {   // pemilih suara online di layar awal Speaking; semua teks lewat esc
+  const pil = ESP.sumber === 'perangkat' ? 'perangkat' : (esp6Cari(ESP.von) ? ESP.von : '');
+  const opt = [['', 'Otomatis: tiap karakter beda'], ['perangkat', 'Suara perangkat saja']].concat(ESP6_SUARA.map(v => [v.id, v.nm]));
+  const siap = !!esp7Tujuan();
+  if (typeof AIPS !== 'undefined' && !AIPS.ready && !ESP.o7muat) { ESP.o7muat = true; aiPgLoad().then(ok => { if (ok && $('#espBody') && !ESP.skn) espDraw(); }); }
+  return '<div class="esp-vs esp-on" role="group" aria-label="Suara AI online"><label class="esp-vs-l" for="espVo">Suara AI</label><div class="esp-vs-r"><select id="espVo" data-fk="esp-vo">' + opt.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === pil ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select><button class="btn sm" type="button" data-q="espCoba6" data-fk="esp-coba6">Coba</button></div>' +
+    '<p class="nw-fine">' + (siap ? 'Suara online lewat Worker English milikmu (memakai kuota gratis harian Cloudflare); perlu internet. Tiap adegan memakai suara lain; tekan Coba beberapa kali untuk mendengar bedanya. Bila gagal atau kuota habis, otomatis memakai suara perangkat.' : 'Suara online belum aktif: isi alamat dan token Worker English di Pengaturan › Preferensi › AI per halaman dan pasang binding Workers AI (lihat panduan Worker). Sementara ini memakai suara perangkat.') + '</p>' +
+    (ESP.o6info === 'gagal' ? '<p class="nw-fine esp-st" role="status">Suara online tadi gagal, jadi memakai suara perangkat.</p>' : ESP.o6info === 'kuota' ? '<p class="nw-fine esp-st" role="status">Worker menolak karena terlalu sering. Memakai suara perangkat dulu, suara online dicoba lagi sebentar lagi.</p>' : ESP.o6info === 'cfg' ? '<p class="nw-fine esp-st" role="status">Worker English menolak permintaan suara (token, alamat, atau binding Workers AI). Memakai suara perangkat; periksa pengaturan lalu Tes sambungan.</p>' : '') + '</div>';
+}
+{ const baseSuaraHtml6 = espSuaraHtml; espSuaraHtml = function (s) { return esp6Html(s) + baseSuaraHtml6.apply(this, arguments); }; }
+function esp6IdCoba() { if (esp6Cari(ESP.von)) return ESP.von; const v = ESP6_SUARA[ESP.o6coba % ESP6_SUARA.length]; ESP.o6coba++; return v.id; }   // otomatis: tiap tekan Coba suara berikutnya, supaya bedanya terdengar
+QACT.espCoba6 = () => {
+  espStopSay();
+  if (ESP.sumber === 'perangkat' || !esp6Boleh(true)) { if (!espBicara(ESP_CONTOH, () => {}, true, { perangkat: true })) toast('Suara tidak tersedia'); else if (ESP.sumber !== 'perangkat') toast(!espDaring() ? 'Tanpa internet: memakai suara perangkat' : !esp7Tujuan() ? 'Worker English belum siap: memakai suara perangkat' : 'Suara online sedang istirahat: memakai suara perangkat'); return; }
+  const id = esp6IdCoba();
+  if (!espBicara(ESP_CONTOH, () => {}, true, { id })) toast('Suara tidak tersedia'); else toast('Suara: ' + esp6Cari(id).nm);
+};
+QACT.espCoba = () => { espStopSay(); if (!espBicara(ESP_CONTOH, () => {}, true, { perangkat: true })) toast('Suara perangkat tidak tersedia'); };
+document.addEventListener('change', ev => { const t = ev.target; if (!t || t.id !== 'espVo') return; const v = String(t.value || ''); if (v === 'perangkat') { ESP.sumber = 'perangkat'; ESP.von = ''; } else { ESP.sumber = 'online'; ESP.von = esp6Cari(v) ? v : ''; } ESP.o6info = ''; if ($('#espBody')) espDraw(); });
+ESP.sumber = 'online'; ESP.von = ''; ESP.o6gagal = 0; ESP.o6rehat = 0; ESP.o6info = ''; ESP.o6coba = 0; ESP.au = null; ESP.auBuka = false; ESP.at = 0; ESP.bu = ''; ESP.o7muat = false;
+{ const baseEspWipe6 = odWipe; odWipe = function () { ESP.sumber = 'online'; ESP.von = ''; ESP.o6gagal = 0; ESP.o6rehat = 0; ESP.o6info = ''; ESP.o6coba = 0; ESP7C.clear(); return baseEspWipe6.apply(this, arguments); }; }
+const ESP7_API = Object.freeze({ suara: ESP6_SUARA, potong: esp6Potong, badan: esp7Badan, tujuan: esp7Tujuan, kode: esp7Kode, ambil: esp7Ambil, hash: esp6Hash, jk: esp6Jk, otomatis: esp6Otomatis, dipakai: esp6Dipakai, boleh: esp6Boleh, html: esp6Html, maks: ESP6_MAKS, mulaiMs: ESP6_MULAI_MS, ambilMs: ESP7_AMBIL_MS, rehatMs: ESP6_REHAT_MS, rehatKuotaMs: ESP7_REHAT_KUOTA_MS, rehatCfgMs: ESP7_REHAT_CFG_MS, cacheMaks: ESP7_CACHE, senyap: ESP6_SENYAP, cache: () => ESP7C.size, state: () => ({ sumber: ESP.sumber, von: ESP.von, info: ESP.o6info, gagal: ESP.o6gagal, rehat: ESP.o6rehat, coba: ESP.o6coba, buka: ESP.auBuka }) });
+window.DL = Object.freeze(Object.assign({}, window.DL, { ems7: ESP7_API, ems6: ESP7_API }));   // ems6 = nama lama (alias) supaya uji lama tetap menemukan objeknya
+/* ===== EMS-7-end ===== */
+/* ===== EMS-8-begin (2 Des 2026): English Mastery > Speaking, MODE DENGAR DULU (latihan listening). Teks pesan AI disembunyikan (bawaan); pelajar mendengar lalu menjawab. Ketuk balon = intip teks pesan itu; Ulangi dan Ulangi pelan (pelan memakai suara perangkat: suara online tidak punya pengatur kecepatan). Teks OTOMATIS tampil bila suara tidak bunyi (tidak ada tanda bunyi dari suara online maupun perangkat), bila Suara AI dimatikan, bila perangkat tidak punya suara, atau bila pesan datang saat pelajar tidak di tab Speaking. Ulasan akhir menampilkan seluruh teks. Pilihan hanya di memori (bukan simpanan, tidak ikut cadangan, direset oleh Hapus semua data). Hanya mengubah tampilan teks AI; koreksi per ucapan pelajar tetap tampil. Membalik: alat/patch_ems8.py <src> --reverse. ===== */
+const ESP8_PELAN = 0.65;
+const esp8Md = v => (v === 'dengar' ? 'dengar' : 'teks');   // MURNI: nilai tak dikenal atau kosong = 'teks' (state aplikasi memulai dari 'dengar')
+function esp8Ada(s) {   // ada suara yang MUNGKIN bunyi: Suara AI hidup dan (suara perangkat ada, atau suara online siap dan tidak dimatikan)
+  if (!s || s.suara === false) return false;
+  try { if (emkTtsOk()) return true; } catch (e) { /* abaikan */ }
+  try { return typeof window.Audio === 'function' && s.sumber !== 'perangkat' && !!esp7Tujuan(); } catch (e) { return false; }
+}
+function esp8Sembunyi(s, m, ada) {   // MURNI terhadap argumen: teks pesan AI m disembunyikan?
+  if (!s || !m || m.r !== 'ai') return false;
+  if (esp8Md(s.dgr) !== 'dengar' || s.akhir || ada !== true) return false;
+  return m.lihat !== true;
+}
+function esp8Isi(s, m, i) {   // isi satu balon: teks atau penutup, plus tombol ulang; markup mode Teks tampil = sama persis dengan EMS-5
+  if (!m || m.r !== 'ai') return '<p lang="en">' + esc(m ? m.t : '') + '</p>';
+  const ada = esp8Ada(s), dg = !!s && esp8Md(s.dgr) === 'dengar' && !s.akhir && ada;
+  const ulang = '<button class="btn sm ghost" type="button" data-q="espDengar" data-v="' + i + '" data-fk="esp-dg-' + i + '">' + (dg ? 'Ulangi' : 'Dengar') + '</button>' +
+    (dg ? '<button class="btn sm ghost" type="button" data-q="espPelan" data-v="' + i + '" data-fk="esp-pl-' + i + '">Ulangi pelan</button>' : '');
+  if (esp8Sembunyi(s, m, ada)) return '<button class="esp-intip" type="button" data-q="espIntip" data-v="' + i + '" data-fk="esp-ip-' + i + '"><b>Pesan AI</b><span>Teks disembunyikan. Ketuk untuk melihat.</span></button>' + ulang;
+  return '<p lang="en">' + esc(m.t) + '</p>' + ulang;
+}
+function esp8Html(s) {   // pemilih cara mendengar; semua teks lewat esc
+  const md = esp8Md(s && s.dgr);
+  return '<div class="esp-dg" role="group" aria-label="Cara mendengar pesan AI"><span class="esp-dg-l">Pesan AI</span><div class="esp-dg-r">' +
+    [['dengar', 'Dengar dulu'], ['teks', 'Teks tampil']].map(a => '<button class="pill" type="button" data-q="espDgr" data-v="' + a[0] + '" data-fk="esp-dgr-' + a[0] + '" aria-pressed="' + (md === a[0]) + '">' + esc(a[1]) + '</button>').join('') + '</div>' +
+    (s && s.skn ? '' : '<p class="nw-fine">' + (md === 'dengar' ? 'Dengar dulu: teks pesan AI disembunyikan supaya kamu melatih listening. Ketuk balon untuk mengintip, atau tekan Ulangi (Ulangi pelan memakai suara perangkat). Teks otomatis tampil bila suara tidak bunyi.' : 'Teks tampil: semua pesan AI ditampilkan sambil diucapkan.') + '</p>') + '</div>';
+}
+{ const baseModeHtml8 = espModeHtml; espModeHtml = function (s) { return esp8Html(s) + baseModeHtml8.apply(this, arguments); }; }
+{ const baseBicaraLalu8 = espBicaraLalu; espBicaraLalu = function (teks, usai) { if (!espOn() && ESP.skn && ESP.msgs.length) { const m = ESP.msgs[ESP.msgs.length - 1]; if (m && m.r === 'ai') m.lihat = true; } return baseBicaraLalu8.apply(this, arguments); }; }   // pelajar tidak di tab Speaking: tidak ada suara, jadi teks tampil
+{ const baseBicara8 = espBicara;
+  espBicara = function (text, lalu, paksa, opsi) {   // opsi.pelan = true: kecepatan suara perangkat ESP8_PELAN; ucapan AI dalam obrolan (bukan Coba/Ulangi): tanpa tanda bunyi sampai lalu() = teks pesan itu ditampilkan
+    ESP.o8rate = opsi && opsi.pelan === true ? ESP8_PELAN : 0;
+    const idx = !paksa && ESP.skn && !ESP.akhir && ESP.msgs.length ? ESP.msgs.length - 1 : -1, m = idx >= 0 ? ESP.msgs[idx] : null;
+    if (!m || m.r !== 'ai' || esp8Md(ESP.dgr) !== 'dengar' || typeof lalu !== 'function') return baseBicara8.apply(this, arguments);
+    ESP.o8b = false; let sudah = false;
+    const lalu8 = function () { if (!sudah) { sudah = true; if (!ESP.o8b && ESP.msgs[idx] === m && m.lihat !== true) { m.lihat = true; if ($('#espBody')) espDraw(); } } return lalu.apply(this, arguments); };
+    return baseBicara8.call(this, text, lalu8, paksa, opsi);
+  };
+}
+QACT.espDgr = b => { const v = esp8Md(b && b.dataset ? b.dataset.v : ''); if (ESP.dgr === v) return; ESP.dgr = v; espDraw(); };
+QACT.espIntip = b => { const i = Number(b && b.dataset ? b.dataset.v : -1), m = ESP.msgs[i]; if (!m || m.r !== 'ai') return; m.lihat = true; espDraw(); const e = $('#espBody [data-fk="esp-dg-' + i + '"]'); if (e) { try { e.focus({ preventScroll: true }); } catch (x) { /* abaikan */ } } };
+QACT.espPelan = b => { const i = Number(b && b.dataset ? b.dataset.v : -1), m = ESP.msgs[i]; if (!m || m.r !== 'ai') return; espStopMic(); espStopSay(); if (ESP.skn && !ESP.akhir && !ESP.run) ESP.fase = 'jeda'; if (!espBicara(m.t, () => {}, true, { perangkat: true, pelan: true })) toast('Suara perangkat tidak tersedia'); espDraw(); };
+ESP.dgr = 'dengar'; ESP.o8b = false; ESP.o8rate = 0;
+{ const baseEspWipe8 = odWipe; odWipe = function () { ESP.dgr = 'dengar'; ESP.o8b = false; ESP.o8rate = 0; return baseEspWipe8.apply(this, arguments); }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { ems8: Object.freeze({ md: esp8Md, ada: esp8Ada, sembunyi: esp8Sembunyi, isi: esp8Isi, html: esp8Html, pelan: ESP8_PELAN, state: () => ({ dgr: ESP.dgr, bunyi: ESP.o8b, rate: ESP.o8rate }) }) }));
+/* ===== EMS-8-end ===== */
+/* ===== EMS-9-begin (2 Des 2026): English Mastery > Speaking, ADEGAN BEBAS. Adegan obrolan tidak lagi disusun dari SATU benih bank 35 adegan; aplikasi memilih BAHAN acak (tempat, peran lawan bicara, tujuan pelajar, suasana; ditambah Twist yang sudah ada) lalu AI merangkai adegan baru dari bahan itu. Bahan yang baru dipakai tidak diulang berturut-turut (jendela per jenis). Bank 35 adegan TETAP sebagai cadangan (AI gagal, luring, Worker belum siap): dipakai tanpa ulang dan hanya bila cadangan benar-benar dipakai. Hanya di memori (bukan simpanan, tidak ikut cadangan JSON, direset Hapus semua data). Mengubah: espPromptSkenario (bahan, bukan benih), QACT.espAcak, satu kalimat layar awal. Membalik: alat/patch_ems9.py <src> --reverse. ===== */
+const ESP9_BAHAN = Object.freeze({
+  tempat: Object.freeze(['a university library information desk', 'a night market food stall', 'a ferry terminal ticket counter', 'a community health clinic reception', 'a phone repair shop', 'a bike rental stand by a lake', 'a language exchange meetup', 'a hostel common room', 'a coworking space front desk', 'a weekend farmers market', 'a train station lost-and-found office', 'a pharmacy counter', 'an animal shelter', 'a hair salon', 'a pottery workshop', 'a hiking trail visitor centre', 'a small tailor shop', 'a second-hand bookshop', 'a car rental desk', 'a gym sign-up desk', 'a neighbourhood bakery', 'a bus stop in the rain', 'a rooftop birthday party', 'a cooking class kitchen', 'a bank branch counter', 'a music festival information tent', 'an embassy waiting room', 'a hotel breakfast room', 'a volunteer beach clean-up', 'a museum cloakroom', 'a post office queue', 'a laundromat', 'a coffee roastery tour', 'a school sports day']),
+  hubungan: Object.freeze(['a friendly stranger', 'a new coworker in their first week', 'a shopkeeper', 'a neighbour', 'a staff member who is a little stressed', 'a volunteer coordinator', 'a classmate from another country', 'a tour guide', 'a landlord', 'a customer service agent', 'a host family parent', 'a teacher', 'a fellow traveller', 'a delivery driver', 'an old friend you have not seen for years', 'a manager giving feedback', 'a roommate', 'a nurse', 'a local who gives directions', 'a street musician', 'a taxi driver', 'a team captain', 'a cousin who is visiting', 'a lost tourist', 'a shy new club member', 'a mentor', 'a salesperson', 'a curious child\'s parent']),
+  tujuan: Object.freeze(['ask for help with a problem', 'politely complain about something', 'make a plan together', 'explain what happened', 'ask for directions or instructions', 'negotiate a small price or a deadline', 'invite someone and arrange the details', 'introduce yourself and talk about your hobbies', 'return or exchange an item', 'ask for a recommendation', 'describe a past experience', 'give an opinion and a reason', 'apologise for a mistake', 'reschedule an appointment', 'ask about prices and options', 'tell a short story about your week', 'compare two choices', 'ask for a favour', 'clear up a misunderstanding', 'give simple instructions', 'talk about future plans', 'ask for an explanation', 'agree and disagree politely', 'ask for something specific', 'give advice to a friend', 'check the details of a booking']),
+  suasana: Object.freeze(['relaxed and friendly', 'busy and a little rushed', 'curious and chatty', 'slightly confused', 'formal and polite', 'cheerful and joking', 'tired but kind', 'excited about some news', 'calm and patient', 'a bit impatient', 'shy and quiet', 'sceptical but fair'])
+});
+const ESP9_JENDELA = Object.freeze({ tempat: 10, hubungan: 8, tujuan: 8, suasana: 5 });   // berapa bahan terakhir per jenis yang tidak boleh terpilih lagi (semua lebih kecil dari ukuran daftar)
+const ESP9_JENIS = Object.freeze(['tempat', 'hubungan', 'tujuan', 'suasana']);
+const esp9Kosong = () => ({ tempat: [], hubungan: [], tujuan: [], suasana: [] });
+function esp9Idx(rand, n, bekas) {   // MURNI: indeks acak 0..n-1 yang tidak ada di bekas; semua terlarang = tanpa larangan; rand tak sah = indeks pertama yang boleh
+  const b = new Set((Array.isArray(bekas) ? bekas : []).filter(i => Number.isInteger(i) && i >= 0 && i < n)), sisa = [];
+  for (let i = 0; i < n; i++) if (!b.has(i)) sisa.push(i);
+  const dari = sisa.length ? sisa : Array.from({ length: n }, (_, i) => i), r = typeof rand === 'function' ? Number(rand()) : 0;
+  return dari[Math.min(dari.length - 1, Math.max(0, Math.floor((r >= 0 && r < 1 ? r : 0) * dari.length)))];
+}
+function esp9Bahan(rand, bekas) {   // MURNI: { tempat, hubungan, tujuan, suasana, idx } beku; bekas = { jenis: [indeks terakhir] }
+  const bk = bekas !== null && typeof bekas === 'object' && !Array.isArray(bekas) ? bekas : {}, out = {}, idx = {};
+  for (const j of ESP9_JENIS) { const d = ESP9_BAHAN[j], i = esp9Idx(rand, d.length, Object.prototype.hasOwnProperty.call(bk, j) ? bk[j] : []); idx[j] = i; out[j] = d[i]; }
+  out.idx = Object.freeze(idx); return Object.freeze(out);
+}
+function esp9Catat(bekas, idx) {   // MURNI: bekas baru dengan indeks yang baru dipakai, dipangkas ke jendela per jenis; masukan tak sah diabaikan
+  const bk = bekas !== null && typeof bekas === 'object' && !Array.isArray(bekas) ? bekas : {}, ix = idx !== null && typeof idx === 'object' && !Array.isArray(idx) ? idx : {}, out = esp9Kosong();
+  for (const j of ESP9_JENIS) {
+    const lama = (Object.prototype.hasOwnProperty.call(bk, j) && Array.isArray(bk[j]) ? bk[j] : []).filter(i => Number.isInteger(i) && i >= 0 && i < ESP9_BAHAN[j].length);
+    const baru = Object.prototype.hasOwnProperty.call(ix, j) && Number.isInteger(ix[j]) && ix[j] >= 0 && ix[j] < ESP9_BAHAN[j].length ? [ix[j]] : [];
+    out[j] = lama.concat(baru).slice(-ESP9_JENDELA[j]);
+  }
+  return out;
+}
+function esp9Rapi(bahan) {   // MURNI: bahan -> { tempat, hubungan, tujuan, suasana } berupa teks aman (dipangkas 120, penanda dilumpuhkan); yang tak sah = bahan pertama jenis itu
+  const b = bahan !== null && typeof bahan === 'object' && !Array.isArray(bahan) ? bahan : {}, o = {};
+  for (const j of ESP9_JENIS) { const v = Object.prototype.hasOwnProperty.call(b, j) ? espDefang(espStr(b[j], 120)) : ''; o[j] = v || ESP9_BAHAN[j][0]; }
+  return o;
+}
+ESP.bk = esp9Kosong();
+{ const baseEspWipe9 = odWipe; odWipe = function () { ESP.bk = esp9Kosong(); return baseEspWipe9.apply(this, arguments); }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { ems9: Object.freeze({ bahan: ESP9_BAHAN, jendela: ESP9_JENDELA, kosong: esp9Kosong, idx: esp9Idx, pilih: esp9Bahan, catat: esp9Catat, rapi: esp9Rapi, state: () => JSON.parse(JSON.stringify(ESP.bk)) }) }));
+/* ===== EMS-9-end ===== */
+/* ===== EMS-10-begin (2 Des 2026): English Mastery > Speaking, GILIRAN BICARA SABAR. Laporan pemilik: pengenal suara menganggap pelajar sudah selesai di jeda pertama (napas, koma, titik di tengah kalimat) lalu mengirim ucapan yang baru separuh sebagai jawaban. Penyebab (kode lama): `continuous = false` dan `onend` langsung memanggil espKirim. Sekarang: potongan ucapan yang sudah tertangkap TIDAK langsung dikirim; ia ditahan di ESP.pend, mikrofon dinyalakan lagi supaya lanjutan terdengar, dan ucapan baru dikirim bila pelajar diam sepanjang batas kesabaran (Cepat 1,5 / Sedang 3 / Sabar 5 dtk dihitung dari akhir potongan terakhir; x1,8 bila kalimat tampak menggantung: berakhir koma atau kata sambung, depan, artikel, pengisi), atau bila pelajar menekan Selesai bicara, atau bila teks hampir penuh. Batang waktu menunjukkan sisa tunggu. Hanya di memori; galat mikrofon memindahkan ucapan tertahan ke kotak ketik. Membalik: alat/patch_ems10.py --reverse. ===== */
+const ESP10_MS = Object.freeze({ cepat: 1500, sedang: 3000, sabar: 5000 }), ESP10_NAMA = Object.freeze({ cepat: 'Cepat', sedang: 'Sedang', sabar: 'Sabar' }), ESP10_X = 1.8, ESP10_STOP = 1200;
+const ESP10_GANTUNG = new Set(['and', 'but', 'or', 'so', 'because', 'if', 'when', 'while', 'that', 'which', 'who', 'than', 'then', 'the', 'a', 'an', 'to', 'of', 'in', 'on', 'at', 'for', 'with', 'about', 'from', 'into', 'by', 'as', 'my', 'your', 'his', 'her', 'our', 'their', 'i', 'we', 'they', 'am', 'is', 'are', 'was', 'were', 'have', 'has', 'had', 'will', 'would', 'um', 'uh', 'umm', 'uhm', 'er', 'erm', 'hmm', 'like', 'also', 'well', 'maybe']);
+const esp10Md = v => (v === 'cepat' || v === 'sabar' ? v : 'sedang');   // MURNI: tak dikenal = 'sedang'
+function esp10Gantung(t) {   // MURNI: kalimat tampak belum selesai?
+  if (typeof t !== 'string') return false;
+  const s = t.trim(); if (!s) return false;
+  if (/[.?!]["')\]]*$/.test(s)) return false;
+  if (/[,;:\u2013\u2014-]$/.test(s) || /\u2026$/.test(s)) return true;
+  const w = s.toLowerCase().replace(/[^a-z' ]+/g, ' ').trim().split(/\s+/); return ESP10_GANTUNG.has(w[w.length - 1] || '');
+}
+const esp10Tunggu = (t, md) => { const b = ESP10_MS[esp10Md(md)]; return esp10Gantung(t) ? Math.round(b * ESP10_X) : b; };   // MURNI: lama menunggu (ms) sesudah potongan terakhir
+function esp10Gabung(a, b) {   // MURNI: sambung dua potong ucapan dengan satu spasi; paling banyak ESP_MSG_MAX (dipotong di batas kata bila ada)
+  const j = [a, b].map(x => (typeof x === 'string' ? espBersih(x).trim() : '')).filter(Boolean).join(' ');
+  if (j.length <= ESP_MSG_MAX) return j;
+  const p = j.slice(0, ESP_MSG_MAX), k = p.lastIndexOf(' ');
+  return (k >= ESP_MSG_MAX * 0.8 ? p.slice(0, k) : p).trim();
+}
+const esp10Penuh = t => typeof t === 'string' && t.length >= ESP_MSG_MAX - 60;   // MURNI: teks hampir penuh, kirim tanpa menunggu
+const esp10Teks = s => [s.pend, s.hasil, s.interim].filter(Boolean).join(' ');   // MURNI: teks yang ditampilkan langsung
+ESP.pend = ''; ESP.sabar = 'sedang'; ESP.tgu = 0; ESP.tguAt = 0; ESP.tgk = 0; ESP.kirimNow = false;
+function esp10Bersih() { if (ESP.tgu) { clearTimeout(ESP.tgu); ESP.tgu = 0; } if (ESP.tgk) { clearTimeout(ESP.tgk); ESP.tgk = 0; } ESP.tguAt = 0; ESP.pend = ''; ESP.kirimNow = false; }   // dipanggil espStopMic: tiap mikrofon dimatikan, ucapan tertahan dan penghitung waktu ikut dibuang
+function esp10Gagal() { ESP.gagal++; if (ESP.gagal >= 2) { ESP.fase = 'jeda'; espDraw(); } else { espDraw(); setTimeout(() => { if (ESP.fase === 'dengar' && !ESP.rec) espMulaiDengar(); }, 250); } }   // belum ada ucapan yang sah: sama dengan perilaku lama (dua kali berturut-turut = jeda)
+function esp10Selamat() { const t = esp10Gabung(ESP.pend, ESP.hasil || ESP.interim); if (!t) return; ESP.teks = esp10Gabung(ESP.teks, t); ESP.ketik = true; }   // galat mikrofon: ucapan tertahan dipindah ke kotak ketik, tidak hilang
+function esp10Aktif() { if (ESP.tgu && (ESP.hasil || ESP.interim)) { clearTimeout(ESP.tgu); ESP.tgu = 0; ESP.tguAt = 0; espDraw(); } }   // suara baru terdengar: batas waktu dibatalkan; dipasang ulang saat potongan ini selesai
+function esp10Kirim() {   // kirim ucapan tertahan (plus potongan yang sedang berjalan); mikrofon yang menyala lagi dimatikan
+  const t = esp10Gabung(ESP.pend, ESP.hasil || ESP.interim); espStopMic();
+  if (espCek(t).ok) { ESP.gagal = 0; espKirim(t); return; }
+  esp10Gagal();
+}
+function esp10Habis() { ESP.tgu = 0; ESP.tguAt = 0; if (ESP.fase !== 'dengar' || !ESP.skn || ESP.run || ESP.akhir || !ESP.pend) return; esp10Kirim(); }   // batas kesabaran lewat dan pelajar diam
+function esp10Mulai() { setTimeout(() => { if (ESP.fase === 'dengar' && !ESP.rec && ESP.tgu) espMulaiDengar(); }, 80); }   // selama menunggu, mikrofon dinyalakan lagi supaya lanjutan terdengar
+function esp10Pasang() {   // pasang batas waktu kirim dari akhir potongan terakhir
+  if (ESP.tgu) clearTimeout(ESP.tgu);
+  const ms = esp10Tunggu(ESP.pend, ESP.sabar); ESP.tguAt = Date.now() + ms; ESP.tgu = setTimeout(esp10Habis, ms);
+  espDraw(); esp10Mulai();
+}
+function esp10Usai(seg) {   // satu sesi pengenal suara berakhir (jeda yang dideteksi mesin, BUKAN tanda pelajar selesai); seg = potongan terakhir ('' bila hening)
+  const kirim = ESP.kirimNow; ESP.kirimNow = false; if (ESP.tgk) { clearTimeout(ESP.tgk); ESP.tgk = 0; }
+  if (seg) { ESP.gagal = 0; ESP.pend = esp10Gabung(ESP.pend, seg); }
+  if (!ESP.pend) { esp10Gagal(); return; }
+  if (kirim || esp10Penuh(ESP.pend)) { esp10Kirim(); return; }
+  if (seg || !ESP.tgu) { esp10Pasang(); return; }
+  esp10Mulai();   // hening: batas yang sedang jalan tidak diperpanjang
+}
+QACT.espAkhiriBicara = () => {   // Selesai bicara: kirim sekarang (stop() memicu onend; penjaga bila onend tidak datang)
+  if (ESP.fase !== 'dengar') return;
+  const r = ESP.rec; ESP.kirimNow = true;
+  if (!r) { if (ESP.pend) esp10Kirim(); else ESP.kirimNow = false; return; }
+  try { r.stop(); } catch (e) { esp10Kirim(); return; }
+  if (ESP.tgk) clearTimeout(ESP.tgk);
+  ESP.tgk = setTimeout(() => { ESP.tgk = 0; if (ESP.kirimNow && ESP.fase === 'dengar' && ESP.rec === r) esp10Kirim(); }, ESP10_STOP);
+};
+function esp10Html(s) {   // pemilih lama menunggu; semua teks lewat esc
+  const md = esp10Md(s && s.sabar);
+  return '<div class="esp-dg" role="group" aria-label="Lama menunggu ucapanmu"><span class="esp-dg-l">Jeda bicara</span><div class="esp-dg-r">' +
+    ['cepat', 'sedang', 'sabar'].map(v => '<button class="pill" type="button" data-q="espSabar" data-v="' + v + '" data-fk="esp-sb-' + v + '" aria-pressed="' + (md === v) + '">' + esc(ESP10_NAMA[v]) + '</button>').join('') + '</div>' +
+    (s && s.skn ? '' : '<p class="nw-fine">Jeda bicara: berapa lama aplikasi menunggu sebelum menganggap kamu selesai. Napas, koma, atau berpikir sebentar tidak memotong ucapanmu; bila kalimat terdengar menggantung (berakhir \u201cand\u201d, \u201cbecause\u201d, \u201cthe\u201d, dan sejenisnya) waktunya diperpanjang. Tekan Selesai bicara untuk mengirim lebih cepat.</p>') + '</div>';
+}
+{ const baseModeHtml10 = espModeHtml; espModeHtml = function (s) { return baseModeHtml10.apply(this, arguments) + esp10Html(s); }; }
+QACT.espSabar = b => { const v = esp10Md(b && b.dataset ? b.dataset.v : ''); if (ESP.sabar === v) return; ESP.sabar = v; if (ESP.tgu && ESP.pend) esp10Pasang(); else espDraw(); };
+function esp10Bar() {   // batang sisa waktu: durasi dan posisi awal dari batas yang sedang jalan (tahan espDraw ulang); lewat CSSOM, bukan atribut style (CSP)
+  const i = $('#espBody .esp-sabar i'); if (!i) return;
+  const tot = esp10Tunggu(ESP.pend, ESP.sabar), sisa = Math.max(0, Math.min(tot, ESP.tguAt - Date.now()));
+  i.style.animationDuration = tot + 'ms'; i.style.animationDelay = '-' + (tot - sisa) + 'ms';
+}
+{ const baseDraw10 = espDraw; espDraw = function () { const r = baseDraw10.apply(this, arguments); try { esp10Bar(); } catch (e) { /* abaikan */ } return r; }; }
+{ const baseEspWipe10 = odWipe; odWipe = function () { ESP.sabar = 'sedang'; esp10Bersih(); return baseEspWipe10.apply(this, arguments); }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { ems10: Object.freeze({ md: esp10Md, gantung: esp10Gantung, tunggu: esp10Tunggu, gabung: esp10Gabung, penuh: esp10Penuh, teks: esp10Teks, html: esp10Html, ms: ESP10_MS, x: ESP10_X, stop: ESP10_STOP, state: () => ({ sabar: ESP.sabar, pend: ESP.pend, tgu: !!ESP.tgu, sisa: ESP.tguAt ? ESP.tguAt - Date.now() : 0, kirimNow: ESP.kirimNow, tgk: !!ESP.tgk }) }) }));
+/* ===== EMS-10-end ===== */
