@@ -5497,3 +5497,25 @@ button.ock-b:not(:disabled):active{transform:translate(-50%,-50%) scale(.97)}
 @keyframes esp10-surut{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @media (prefers-reduced-motion:reduce){.esp-sabar i{animation:none}}
 /* ===== EMS-10-css-end ===== */
+/* ===== EMK-2-css-begin (2 Des 2026): Kosakata, tombol Dengar contoh di samping Dengar: jarak dan turun baris di layar sempit (tidak ada token baru). Membalik: alat/patch_emk2.py --reverse. ===== */
+.emk-tools{gap:8px;flex-wrap:wrap}
+/* ===== EMK-2-css-end ===== */
+/* ===== EMP-1-css-begin (2 Des 2026): English Mastery > Pronunciation, kartu latihan ucap. Radius maks 12px; token yang sudah ada (--ok, --bad, --rule, --raise); gerak 0,25 dtk dan mati bila prefers-reduced-motion. Membalik: alat/patch_emp1.py --reverse. ===== */
+.emp-card{margin:14px 0 0;padding:20px 16px;border:1px solid var(--rule);border-radius:12px;background:var(--raise);box-shadow:0 1px 2px rgba(19,33,31,.06);text-align:center;display:flex;flex-direction:column;gap:8px}
+.emp-target{margin:0;font:700 calc(24px * var(--fs))/1.5 var(--sans);overflow-wrap:anywhere}
+.emp-fokus{margin:0;color:var(--mute);font-size:calc(13px * var(--fs));line-height:1.5}
+.emp-w{display:inline-block;padding:0 8px;border-radius:8px;border:1px solid transparent;transition:background-color .25s,border-color .25s}
+.emp-ok{color:var(--ok);border-color:var(--ok)}
+.emp-kr{color:var(--bad);border-color:var(--bad);text-decoration:underline wavy;text-underline-offset:4px}
+.emp-mk{font-size:.8em;margin-right:4px}
+.emp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.emp-n{margin-left:6px;font-size:.78em;font-variant-numeric:tabular-nums;color:var(--mute)}
+.emp-live{margin:12px 0 0;padding:12px;border:1px dashed var(--rule);border-radius:12px;color:var(--ink);font-size:calc(15px * var(--fs));line-height:1.5;text-align:center;overflow-wrap:anywhere}
+.emp-res{margin:12px 0 0;text-align:center}
+.emp-tips{margin:12px 0 0}
+.emp-tips li{overflow-wrap:anywhere}
+.emp-ipa{color:var(--mute);font-family:var(--sans)}
+.emp-galat{color:var(--bad)}
+.emp-sum{margin:14px 0 0}
+@media (prefers-reduced-motion:reduce){.emp-w{transition:none}}
+/* ===== EMP-1-css-end ===== */

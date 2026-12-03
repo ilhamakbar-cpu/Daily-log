@@ -3014,3 +3014,460 @@ function esp10Bar() {   // batang sisa waktu: durasi dan posisi awal dari batas 
 { const baseEspWipe10 = odWipe; odWipe = function () { ESP.sabar = 'sedang'; esp10Bersih(); return baseEspWipe10.apply(this, arguments); }; }
 window.DL = Object.freeze(Object.assign({}, window.DL, { ems10: Object.freeze({ md: esp10Md, gantung: esp10Gantung, tunggu: esp10Tunggu, gabung: esp10Gabung, penuh: esp10Penuh, teks: esp10Teks, html: esp10Html, ms: ESP10_MS, x: ESP10_X, stop: ESP10_STOP, state: () => ({ sabar: ESP.sabar, pend: ESP.pend, tgu: !!ESP.tgu, sisa: ESP.tguAt ? ESP.tguAt - Date.now() : 0, kirimNow: ESP.kirimNow, tgk: !!ESP.tgk }) }) }));
 /* ===== EMS-10-end ===== */
+/* ===== EMK-2-begin (2 Des 2026): English Mastery > Kosakata, SUARA SPEAKING DIBAWA KE KOSAKATA (butir (d) BERIKUTNYA EMS-14). Tombol Dengar di Kosakata (kartu kata dan Kata hari ini) tidak lagi memakai suara bawaan polos (emkSay lama: en-US, tanpa pilihan), tetapi suara PILIHAN di tab Speaking: suara online Worker English (/tts) bila siap, kalau tidak suara perangkat terpilih (EMS-5), lewat espBicara yang sama (cadangan otomatis ke suara perangkat bila online gagal). Tambahan: tombol "Dengar contoh" (kalimat contoh, sesudah arti dibuka), baris "Suara: ..." di kartu, dan suara online ikut berhenti saat ganti kelompok, sesi baru, pindah tab, atau halaman tersembunyi. Tanpa simpanan baru, tanpa pilihan suara ganda (pilihan tetap di Speaking, hanya di memori), tanpa panggilan AI. Menimpa emkSay, emkStop, emkHtml, emkMount, QACT.emkDengar. Membalik: alat/patch_emk2.py <src> --reverse. ===== */
+const EMK2 = { tk: 0, muat: false };
+function emk2Muat() {   // pengaturan AI per halaman dimuat sekali (tanpa itu Worker dianggap belum siap); sesudah siap, kartu digambar ulang supaya baris Suara benar
+  try { if (typeof AIPS !== 'undefined' && !AIPS.ready && !EMK2.muat) { EMK2.muat = true; aiPgLoad().then(() => { if (emkOn()) emkDraw(); }, () => { /* abaikan */ }); } } catch (e) { /* abaikan */ }
+}
+function emk2Online() { try { return !!esp6Boleh(true); } catch (e) { return false; } }   // jalur online siap: Worker siap, daring, bukan memilih suara perangkat, tidak sedang rehat
+function emk2Ada() { return emkTtsOk() || emk2Online(); }
+function emk2Info() {   // suara yang akan dipakai: { jenis: 'online' | 'perangkat' | 'tidak', nama }
+  if (emk2Online()) { const id = esp6Dipakai(null), v = esp6Cari(id); return { jenis: 'online', nama: v ? v.nm : String(id) }; }
+  if (emkTtsOk()) { let v = null; try { v = espSuaraDipakai(); } catch (e) { v = null; } return { jenis: 'perangkat', nama: v && v.name ? String(v.name) : 'bawaan perangkat' }; }
+  return { jenis: 'tidak', nama: '' };
+}
+emkSay = function (text) {   // suara pilihan Speaking; true bila ucapan dimulai; galat apa pun = false
+  if (typeof text !== 'string' || !text.trim()) return false;
+  emk2Muat();
+  if (!emk2Ada()) return false;
+  let ok = false;
+  try { ok = !!espBicara(text, () => { /* selesai: tidak ada tindak lanjut */ }, true, { id: esp6Dipakai(null) }); } catch (e) { ok = false; }
+  EMK2.tk = ok ? ESP.tk : 0;
+  return ok;
+};
+{ const baseStop2 = emkStop; emkStop = function () {   // suara online milik Kosakata ikut berhenti; suara milik Speaking tidak disentuh (penanda tk harus masih sama)
+    const milik = EMK2.tk !== 0 && EMK2.tk === ESP.tk; EMK2.tk = 0;
+    if (milik) { try { espStopSay(); } catch (e) { /* abaikan */ } }
+    return baseStop2.apply(this, arguments);
+  }; }
+{ const baseHtml2 = emkHtml; emkHtml = function (s, tts, deck, lv) {
+    const ada = !!tts || emk2Online(); let h = baseHtml2.call(this, s, ada, deck, lv);
+    if (!s || s.fase !== 'kartu' || typeof h !== 'string') return h;
+    if (s.buka && ada) { const M = '</button></div><div class="snh-act">', i = h.indexOf(M); if (i >= 0) h = h.slice(0, i + 9) + '<button class="btn sm emk-say" type="button" data-q="emkDengarContoh" data-fk="emk-say-ex">Dengar contoh</button>' + h.slice(i + 9); }
+    const info = emk2Info(), OLD = '<p class="nw-fine">Suara memakai suara bawaan perangkat; aksennya bisa berbeda antar perangkat. Isi kartu disusun penyusun, bukan kutipan kamus.</p>', j = h.indexOf(OLD);
+    if (j >= 0 && info.jenis !== 'tidak') h = h.slice(0, j) + '<p class="nw-fine emk-suara">' + esc('Suara: ' + info.nama + (info.jenis === 'online' ? ', suara online lewat Worker English.' : ', suara perangkat.') + ' Pilihan suara ada di tab Speaking.') + ' Isi kartu disusun penyusun, bukan kutipan kamus.</p>' + h.slice(j + OLD.length);
+    return h;
+  }; }
+{ const baseMount2 = emkMount; emkMount = function () { const r = baseMount2.apply(this, arguments); emk2Muat(); return r; }; }
+QACT.emkDengar = () => { const s = emkSt(); if (s.fase !== 'kartu') return; if (!emkSay(emkDeckFor(EMK.lv)[s.order[s.pos]][0])) toast('Suara tidak tersedia'); };
+QACT.emkDengarContoh = () => { const s = emkSt(); if (s.fase !== 'kartu' || !s.buka) return; const c = emkDeckFor(EMK.lv)[s.order[s.pos]]; if (!c || !emkSay(c[3])) toast('Suara tidak tersedia'); };
+document.addEventListener('click', ev => {   // iOS: elemen audio dibuka dari ketukan tombol Dengar (seperti di tab Speaking), hanya bila jalur online siap
+  const t = ev.target; if (ESP.auBuka || !t || typeof t.closest !== 'function' || !t.closest('[data-q="emkDengar"],[data-q="emkDengarContoh"],[data-q="emhDengar"]')) return;
+  if (emk2Online()) esp6Buka();
+}, true);
+{ const baseWipe2 = odWipe; odWipe = function () { EMK2.tk = 0; return baseWipe2.apply(this, arguments); }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { emk2: Object.freeze({ info: emk2Info, online: emk2Online, ada: emk2Ada, state: () => ({ tk: EMK2.tk, muat: EMK2.muat }) }) }));
+/* ===== EMK-2-end ===== */
+/* ===== EMP-1-begin (2 Des 2026): English Mastery > Pronunciation, bagian 1: LATIHAN UCAP (tab ini tidak lagi kerangka). Alur: Dengar contoh (suara pilihan Speaking), Ucapkan (pengenal suara peramban, en-US), lalu tiap KATA ditandai Benar atau Kurang jelas, dengan tips bunyi lokal (tanpa AI, tanpa jaringan buatan sendiri, tanpa simpanan; sesi hanya di memori). Isi per level mengikuti level di tab Hari ini (mudah = sehari-hari, sedang = setara TOEFL, sulit = setara IELTS); isi disusun penyusun, bukan daftar resmi ujian. BATAS JUJUR: penilaian dari TEKS hasil pengenal suara (kata yang tidak dikenali ditandai kurang jelas); ini penunjuk kasar, bukan skor fonem, dan pengenal bisa menebak kata yang benar walau bunyinya kurang tepat. Mikrofon berhenti saat pindah tab, pindah halaman, atau halaman tersembunyi. Membalik: alat/patch_emp1.py --reverse. ===== */
+const EMP_SESI = 10, EMP_MAXT = 60, EMP_MAXH = 80, EMP_MAXW = 30;
+const EMP_T_HINT = 7000, EMP_T_MATI = 12000, EMP_T_STOP = 1500, EMP_T_MAX = 30000;   // EMP-5 (ms): petunjuk tanpa suara, anggap pengenal mati, tunggu "selesai" dari peramban, rekam terlama
+const EMP_KONTR = (() => { const o = {}; "i'm=i am|it's=it is|that's=that is|what's=what is|where's=where is|there's=there is|he's=he is|she's=she is|let's=let us|don't=do not|doesn't=does not|didn't=did not|can't=can not|cannot=can not|won't=will not|isn't=is not|aren't=are not|wasn't=was not|weren't=were not|wouldn't=would not|couldn't=could not|shouldn't=should not|haven't=have not|hasn't=has not|i'll=i will|you'll=you will|we'll=we will|you're=you are|we're=we are|they're=they are|i've=i have|you've=you have|we've=we have|they've=they have|i'd=i would|gonna=going to|wanna=want to|gotta=got to|gimme=give me|lemme=let me|kinda=kind of".split('|').forEach(p => { const a = p.split('='); o[a[0]] = a[1]; }); return Object.freeze(o); })();
+const EMP_DECK = Object.freeze({
+  mudah: Object.freeze([
+    ['Thank you very much', 'bunyi th dan v'], ['I think so too', 'bunyi th'], ['See you tomorrow', 'tekanan kata'], ['Can I have some water, please?', 'bunyi w dan t'],
+    ['Nice to meet you', 'bunyi akhir kata'], ['Where is the bathroom?', 'bunyi th'], ["Let's get some coffee", 'tekanan kata'], ["I'm running a little late", 'bunyi r dan l'],
+    ["No worries, it's fine", 'bunyi w dan r'], ['What do you want to eat?', 'sambungan antar kata'], ['The weather is really nice today', 'bunyi th'], ['Thanks for your help', 'bunyi th'],
+    ["I'm gonna grab something to eat", 'bentuk lisan gonna']
+  ].map(Object.freeze)),
+  sedang: Object.freeze([
+    ['The environment is changing quickly', 'tekanan kata dan bunyi v'], ['What is the temperature outside?', 'suku kata yang hilang'], ['The professor changed the schedule', 'bunyi sch dan akhiran -ed'],
+    ['I am particularly interested in this topic', 'tekanan kata'], ['Students should participate in class discussions', 'akhiran -s dan tekanan kata'], ['The assignment is due on Friday', 'tekanan kata'],
+    ['Economic development takes time', 'tekanan kata dan bunyi v'], ['He is responsible for the research project', 'tekanan kata'], ['Please return the books to the library', 'bunyi r dan l'],
+    ['The lecture covers three main themes', 'bunyi th'], ['She decided to apply for a scholarship', 'akhiran -ed'], ['We need to analyze the results carefully', 'bunyi r dan l']
+  ].map(Object.freeze)),
+  sulit: Object.freeze([
+    ['The infrastructure has deteriorated significantly', 'tekanan kata dan akhiran -ed'], ['Sustainable development requires comprehensive strategies', 'tekanan kata'], ['This phenomenon occurs in many countries', 'tekanan kata dan bunyi th'],
+    ['We will meet on Wednesday', 'huruf yang tidak dibunyikan'], ['This sofa is surprisingly comfortable', 'suku kata yang hilang'], ['Learning vocabulary is essential', 'tekanan kata dan bunyi v'],
+    ['Pronunciation improves with regular practice', 'tekanan kata'], ['Specifically, the data suggest a decline', 'tekanan kata'], ['Governments should invest in renewable energy', 'akhiran -s dan bunyi v'],
+    ['The increasing population puts pressure on resources', 'tekanan kata'], ['Critics argue that the policy is ineffective', 'akhiran -s dan bunyi th'], ['Technology has transformed the way people communicate', 'tekanan kata dan akhiran -ed']
+  ].map(Object.freeze))
+});
+const EMP_KATA = Object.freeze({   // kata -> [IPA gaya Amerika, tips]; disusun penyusun, bukan kutipan kamus
+  thank: ['θæŋk', ''], thanks: ['θæŋks', ''], think: ['θɪŋk', ''], three: ['θriː', ''], this: ['ðɪs', ''], very: ['ˈvɛri', 'VEH-ree: v bergetar, bukan p.'], weather: ['ˈwɛðər', 'WEH-ther: th bergetar, bukan d.'],
+  water: ['ˈwɔːtər', 'WAH-ter: t di tengah kata ringan seperti d (gaya Amerika).'], coffee: ['ˈkɔːfi', 'KAW-fee: tekanan di suku kata pertama.'], tomorrow: ['təˈmɑːroʊ', 'tuh-MAR-oh: tekanan di MAR.'], bathroom: ['ˈbæθruːm', 'BATH-room: th seperti pada think.'],
+  late: ['leɪt', ''], little: ['ˈlɪtl', 'LIT-ul: t di tengah ringan; l akhir ditahan.'], gonna: ['ˈɡʌnə', 'Bentuk lisan dari going to: GUN-uh.'],
+  environment: ['ɪnˈvaɪrənmənt', 'en-VY-ron-ment: tekanan di VY; n sebelum m tetap terdengar.'], temperature: ['ˈtɛmprətʃər', 'TEM-pruh-cher: sering hanya tiga suku kata.'], development: ['dɪˈvɛləpmənt', 'dih-VEL-up-ment: tekanan di VEL.'],
+  schedule: ['ˈskɛdʒuːl', 'SKEJ-ool: sk di awal, bukan sy.'], particularly: ['pərˈtɪkjələrli', 'per-TIK-yuh-ler-lee: tekanan di TIK.'], responsible: ['rɪˈspɑːnsəbl', 'rih-SPON-suh-bul: tekanan di SPON.'],
+  professor: ['prəˈfɛsər', 'pruh-FES-er: tekanan di FES.'], assignment: ['əˈsaɪnmənt', 'uh-SINE-ment: tekanan di SINE.'], participate: ['pɑːrˈtɪsɪpeɪt', 'par-TIS-ih-pate: tekanan di TIS.'],
+  economy: ['ɪˈkɑːnəmi', 'ih-KON-uh-mee: tekanan di KON.'], economic: ['ˌɛkəˈnɑːmɪk', 'ek-uh-NOM-ik: tekanan di NOM.'], research: ['ˈriːsɜːrtʃ', 'REE-surch (kata benda); ri-SURCH (kata kerja).'], discussions: ['dɪˈskʌʃnz', 'dih-SKUSH-unz: tekanan di SKUSH.'],
+  library: ['ˈlaɪbrɛri', 'LY-brer-ee: jangan melewatkan r pertama.'], analyze: ['ˈænəlaɪz', 'AN-uh-lize: tekanan di AN; akhiran z bergetar.'], scholarship: ['ˈskɑːlərʃɪp', 'SKOL-er-ship: tekanan di SKOL.'], carefully: ['ˈkɛrfəli', 'KAIR-fuh-lee: tekanan di KAIR.'],
+  infrastructure: ['ˈɪnfrəstrʌktʃər', 'IN-fruh-struk-cher: tekanan di IN.'], deteriorated: ['dɪˈtɪriəreɪtɪd', 'dih-TEER-ee-uh-ray-tid: tekanan di TEER; akhiran -ed dibaca id.'], significantly: ['sɪɡˈnɪfɪkəntli', 'sig-NIF-ih-kunt-lee: tekanan di NIF.'],
+  comprehensive: ['ˌkɑːmprɪˈhɛnsɪv', 'kom-prih-HEN-siv: tekanan utama di HEN; v bergetar.'], sustainable: ['səˈsteɪnəbl', 'suh-STAY-nuh-bul: tekanan di STAY.'], phenomenon: ['fəˈnɑːmɪnɑːn', 'fuh-NOM-uh-non: tekanan di NOM.'],
+  wednesday: ['ˈwɛnzdeɪ', 'WENZ-day: d pertama tidak dibunyikan.'], comfortable: ['ˈkʌmftərbl', 'KUMF-ter-bul: umumnya tiga suku kata.'], vocabulary: ['voʊˈkæbjəlɛri', 'voh-KAB-yuh-lair-ee: tekanan di KAB.'],
+  specifically: ['spəˈsɪfɪkli', 'spuh-SIF-ik-lee: tekanan di SIF.'], pronunciation: ['prəˌnʌnsiˈeɪʃn', 'pruh-nun-see-AY-shun: bukan pro-NOUN-; tekanan di AY.'], renewable: ['rɪˈnuːəbl', 'rih-NOO-uh-bul: tekanan di NOO.'],
+  population: ['ˌpɑːpjuˈleɪʃn', 'pop-yuh-LAY-shun: tekanan di LAY.'], resources: ['ˈriːsɔːrsɪz', 'REE-sors-iz: tekanan di REE; akhiran -es dibaca iz.'], ineffective: ['ˌɪnɪˈfɛktɪv', 'in-ih-FEK-tiv: tekanan di FEK; v bergetar.'],
+  technology: ['tɛkˈnɑːlədʒi', 'tek-NOL-uh-jee: tekanan di NOL.'], communicate: ['kəˈmjuːnɪkeɪt', 'kuh-MYOO-nih-kate: tekanan di MYOO.'], governments: ['ˈɡʌvərnmənts', 'GUV-ern-ments: v bergetar; n sebelum m tetap terdengar.'], critics: ['ˈkrɪtɪks', 'KRIT-iks: akhiran -s jelas.']
+});
+const EMP_POLA = Object.freeze([
+  [/^(the|this|that|these|those|them|then|there|they|though|than|their|other|another|mother|father|brother|weather|together|rather|whether|either|neither|with)$/, 'th /ð/: ujung lidah di antara gigi depan dan getarkan suara. Jangan diganti d.'],
+  [/th/, 'th /θ/: ujung lidah di antara gigi depan, hembuskan udara. Jangan diganti t atau s.'],
+  [/v/, 'v: gigi atas menyentuh bibir bawah dan suara bergetar. Jangan diganti p atau f.'],
+  [/sh|tion|sion|ssi|ci(?=a|o)/, 'sh /ʃ/: bibir agak maju, desis lembut seperti sy pada syarat.'],
+  [/^[a-z]{3,}ed$/, 'Akhiran -ed: /t/ setelah bunyi tak bergetar (worked), /d/ setelah bunyi bergetar (played), /ɪd/ setelah t atau d (wanted).'],
+  [/^[a-z]{3,}[^s]s$/, 'Akhiran -s: /s/ setelah bunyi tak bergetar (cats), /z/ setelah bunyi bergetar (dogs), /ɪz/ setelah s, z, sh, ch (watches).'],
+  [/^[a-z]*[bcdfghjklmnpqrstvwxz]{2}$/, 'Ucapkan konsonan di akhir kata sampai jelas; jangan dilesapkan (cold bukan col).'],
+  [/r/, 'r: ujung lidah melengkung ke belakang tanpa menyentuh langit-langit; bukan r getar seperti pada roda.']
+]);
+const EMP = { lv: '', items: [], pos: 0, fase: 'siap', best: [], last: null, rec: null, final: '', interim: '', galat: '', err: '', aud: false, hint: '', tm: [] };
+function empOn() { return curView === 'english' && nwTab.english === 'pron'; }
+function empMicOk() { try { return typeof (window.SpeechRecognition || window.webkitSpeechRecognition) === 'function'; } catch (e) { return false; } }
+function empBersih(x) { return String(x == null ? '' : x).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 400); }
+function empKata(t) {   // MURNI: kata asli (tanpa tanda baca di ujung), maks EMP_MAXH
+  return empBersih(t).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[-\u2013\u2014]/g, ' ').split(' ').map(x => x.replace(/^[^A-Za-z']+|[^A-Za-z']+$/g, '')).filter(x => /[A-Za-z]/.test(x)).slice(0, EMP_MAXH);
+}
+function empKunci(w) {   // MURNI: kata -> daftar kunci pembanding (huruf kecil, kependekan diuraikan)
+  const k = String(w == null ? '' : w).toLowerCase().replace(/[\u2018\u2019\u02bc`]/g, "'").replace(/[^a-z']/g, '').replace(/^'+|'+$/g, '');
+  if (!k) return [];
+  return Object.prototype.hasOwnProperty.call(EMP_KONTR, k) ? EMP_KONTR[k].split(' ') : [k];
+}
+function empLev(a, b) { const n = a.length, m = b.length; if (!n) return m; if (!m) return n; let p = []; for (let j = 0; j <= m; j++) p[j] = j; for (let i = 1; i <= n; i++) { const c = [i]; for (let j = 1; j <= m; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[m]; }
+function empSim(a, b) { a = String(a).slice(0, EMP_MAXW); b = String(b).slice(0, EMP_MAXW); const L = Math.max(a.length, b.length); return L ? 1 - empLev(a, b) / L : 1; }
+function empNilai(target, heard) {   // MURNI: per kata target -> { t, s: 'ok' | 'kurang', d: kata yang terdengar mirip atau '' }
+  const tw = empKata(target).slice(0, EMP_MAXT), hw = empKata(heard), T = [], H = [];
+  tw.forEach((w, i) => empKunci(w).forEach(k => T.push({ k, i }))); hw.forEach(w => empKunci(w).forEach(k => H.push(k)));
+  const n = T.length, m = H.length, sub = (i, j) => 1 - empSim(T[i - 1].k, H[j - 1]), D = [];
+  for (let i = 0; i <= n; i++) { D[i] = []; for (let j = 0; j <= m; j++) D[i][j] = i === 0 ? j : j === 0 ? i : 0; }
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + sub(i, j));
+  const mt = new Array(n).fill(-1), pakai = new Set(); let i = n, j = m;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && Math.abs(D[i][j] - (D[i - 1][j - 1] + sub(i, j))) < 1e-9) { mt[i - 1] = j - 1; pakai.add(j - 1); i--; j--; }
+    else if (i > 0 && Math.abs(D[i][j] - (D[i - 1][j] + 1)) < 1e-9) i--;
+    else j--;
+  }
+  const kata = tw.map((w, wi) => {
+    const tk = []; T.forEach((x, ti) => { if (x.i === wi) tk.push(ti); });
+    const ok = tk.length > 0 && tk.every(ti => mt[ti] >= 0 && empSim(T[ti].k, H[mt[ti]]) === 1);
+    const dk = ok ? [] : tk.filter(ti => mt[ti] >= 0 && empSim(T[ti].k, H[mt[ti]]) >= 0.4).map(ti => H[mt[ti]]);
+    return { t: w, s: ok ? 'ok' : 'kurang', d: dk.join(' ') };
+  });
+  const benar = kata.filter(x => x.s === 'ok').length, total = kata.length;
+  return { kata, benar, total, persen: total ? Math.round(100 * benar / total) : 0, lebih: H.filter((_, x) => !pakai.has(x)).slice(0, 6), kosong: m === 0 };
+}
+function empTip(w) {   // MURNI: { ipa, tips (maks 2) } untuk satu kata
+  const k = String(w == null ? '' : w).toLowerCase().replace(/[^a-z']/g, ''), d = Object.prototype.hasOwnProperty.call(EMP_KATA, k) ? EMP_KATA[k] : null, t = [];
+  if (d && d[1]) t.push(d[1]);
+  const sua = !!k && EMP_POLA[0][0].test(k);   // th bersuara: aturan th tak bersuara dilewati
+  for (const p of EMP_POLA) { if (t.length >= 2) break; if (sua && p === EMP_POLA[1]) continue; if (k && p[0].test(k) && !t.includes(p[1])) t.push(p[1]); }
+  return { ipa: d ? d[0] : '', tips: t };
+}
+function empBaru(lv) {   // sesi baru: EMP_SESI butir acak dari deck level
+  const L = EMP_DECK[lv] ? lv : 'sedang', n = EMP_DECK[L].length, idx = []; for (let i = 0; i < n; i++) idx.push(i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const x = idx[i]; idx[i] = idx[j]; idx[j] = x; }
+  return { lv: L, items: idx.slice(0, EMP_SESI), pos: 0, fase: 'siap', best: [], last: null, final: '', interim: '', galat: '', err: '' };
+}
+function empNew() { const b = empBaru(emkLevel()); EMP.lv = b.lv; EMP.items = b.items; EMP.pos = 0; EMP.fase = 'siap'; EMP.best = []; EMP.last = null; EMP.final = ''; EMP.interim = ''; EMP.galat = ''; EMP.err = ''; }
+/* ===== EMP-6c-begin ===== */
+function empPilihBest(b, L) {   // MURNI: hasil terbaik satu butir; bunyi > pengenal lama (skor dan persen tidak sebanding), sesama jenis menurut persen
+  if (!b) return L; if (!!L.bunyi !== !!b.bunyi) return L.bunyi ? L : b; return L.persen > b.persen ? L : b;
+}
+window.DL = Object.freeze(Object.assign({}, window.DL, { emp6c: Object.freeze({ pilihBest: empPilihBest }) }));
+/* ===== EMP-6c-end ===== */
+function empRingkas(s) {   // MURNI: rata-rata terbaik per butir yang dicoba (bila ada butir bunyi: hanya butir bunyi) + kata yang masih kurang jelas
+  const ada = s.best.filter(Boolean), bn = ada.filter(x => x.bunyi === true), dasar = bn.length ? bn : ada, rata = dasar.length ? Math.round(dasar.reduce((a, x) => a + x.persen, 0) / dasar.length) : 0, kr = [];
+  ada.forEach(x => x.kata.forEach(k => { if (k.s === 'kurang') { const w = k.t.toLowerCase(); if (!kr.includes(w) && kr.length < 8) kr.push(w); } }));
+  return { dicoba: ada.length, rata, kurang: kr, bunyi: bn.length, lama: bn.length ? ada.length - bn.length : 0 };
+}
+function empHtml(s, ada) {   // MURNI: semua teks dari luar lewat esc; ada = { tts, mic }
+  const deck = EMP_DECK[s.lv] || EMP_DECK.sedang, head = '<div class="nw-hd"><h3>Latihan ucap</h3></div>' + emkLvLine(s.lv);
+  const cat = ada.bunyi ? '<p class="nw-fine">Penilaian bunyi: rekamanmu dikirim lewat Worker English ke Gemini 4 Hydrogen (Google) untuk dinilai, hanya selama satu butir dan tidak disimpan di aplikasi. Ini penilaian pendengaran model, bukan skor fonem, dan bisa cenderung longgar. IPA gaya Amerika disusun penyusun, bukan kutipan kamus.</p>' : '<p class="nw-fine">Penilaian memakai teks dari pengenal suara peramban: kata yang tidak dikenali ditandai kurang jelas. Ini penunjuk kasar, bukan skor fonem, dan pengenal bisa menebak kata yang benar walau bunyimu kurang tepat. IPA gaya Amerika disusun penyusun, bukan kutipan kamus.</p>';
+  if (s.fase === 'selesai') {
+    const r = empRingkas(s), bn = s.best.some(x => x && x.bunyi === true);
+    return head + '<div class="emp-sum" role="status"><p class="emk-big">' + (r.dicoba ? (bn ? 'Rata-rata skor bunyi ' + r.rata + ' dari 100' : 'Rata-rata ' + r.rata + '% kata jelas') : 'Belum ada butir yang dicoba') + '</p><p class="nw-p">' + r.dicoba + ' dari ' + s.items.length + ' butir dicoba.</p>' + (r.lama ? '<p class="nw-fine">' + r.lama + ' butir dinilai dengan pengenal suara peramban, jadi tidak ikut rata-rata skor bunyi.</p>' : '') +
+      (r.kurang.length ? '<p class="nw-p">Kata yang masih kurang jelas: <b lang="en">' + r.kurang.map(esc).join(', ') + '</b></p>' : (r.dicoba ? '<p class="nw-p">Semua kata di butir yang dicoba sudah terdengar jelas.</p>' : '')) + '</div>' +
+      '<div class="snh-act"><button class="btn primary" type="button" data-q="empBaru" data-fk="emp-baru">Sesi baru</button></div>' + cat;
+  }
+  const it = deck[s.items[s.pos]], tot = s.items.length;
+  let teks = '';
+  if (s.fase === 'hasil' && s.last) teks = s.last.kata.map(k => '<span class="emp-w ' + (k.s === 'ok' ? 'emp-ok' : 'emp-kr') + '" lang="en"><span class="emp-mk" aria-hidden="true">' + (k.s === 'ok' ? '✓' : '!') + '</span>' + esc(k.t) + (typeof k.n === 'number' ? '<span class="emp-n" aria-hidden="true">' + k.n + '</span>' : '') + '<span class="emp-sr"> (' + (k.s === 'ok' ? 'benar' : 'kurang jelas') + (typeof k.n === 'number' ? ', skor ' + k.n : '') + ')</span></span>').join(' ');
+  else teks = esc(it[0]);
+  const kartu = '<div class="emp-card"><p class="emk-pos">Latihan ' + (s.pos + 1) + ' dari ' + tot + '</p><p class="emp-target" lang="en">' + teks + '</p><p class="emp-fokus">Fokus: ' + esc(it[1]) + '</p></div>';
+  let tombol = '', tengah = '';
+  if (s.fase === 'nilai') {
+    tengah = '<p class="emp-live" id="empLive" role="status" aria-live="polite">Menilai bunyi dengan Gemini 4 Hydrogen... (paling lama 32 detik)</p>';
+    tombol = '<div class="snh-act"><button class="btn" type="button" data-q="empBatal" data-fk="emp-batal">Batal</button></div>';
+  } else if (s.fase === 'rekam') {
+    tengah = '<p class="emp-live" id="empLive" role="status" aria-live="polite">' + esc(s.final || s.interim || s.hint || 'Mikrofon menyala, silakan bicara...') + '</p>';
+    tombol = '<div class="snh-act"><button class="btn primary" type="button" data-q="empBerhenti" data-fk="emp-berhenti">Selesai bicara</button><button class="btn" type="button" data-q="empBatal" data-fk="emp-batal">Batal</button></div>';
+  } else {
+    const dengar = ada.tts ? '<button class="btn sm" type="button" data-q="empDengar" data-fk="emp-dengar">Dengar</button><button class="btn sm" type="button" data-q="empPelan" data-fk="emp-pelan">Dengar pelan</button>' : '<button class="btn sm" type="button" disabled>Suara tidak tersedia</button>';
+    const alat = '<div class="emk-tools">' + dengar + '</div>';
+    if (s.fase === 'hasil' && s.last) {
+      const L = s.last, kr = L.kata.filter(k => k.s === 'kurang');
+      tengah = '<div class="emp-res" role="status" aria-live="polite"><p class="emk-big">' + (L.bunyi ? 'Skor bunyi ' + L.skor + ' dari 100 (' + L.benar + ' dari ' + L.total + ' kata jelas)' : L.benar + ' dari ' + L.total + ' kata jelas (' + L.persen + '%)') + '</p>' +
+        (L.kosong ? '<p class="nw-p">Tidak ada ucapan yang terbaca. Coba lagi dengan suara lebih jelas.</p>' : '') +
+        (L.lebih.length ? '<p class="nw-fine">Kata tambahan yang terdengar: <span lang="en">' + L.lebih.map(esc).join(', ') + '</span></p>' : '') + (L.bunyi && L.heard ? '<p class="nw-fine">Terdengar: <span lang="en">' + esc(L.heard) + '</span></p>' : '') + (L.bunyi && L.tip ? '<p class="nw-fine">Saran: ' + esc(L.tip) + '</p>' : '') + '</div>' +
+        (kr.length ? '<ul class="nw-list emp-tips">' + kr.map(k => { const tp = empTip(k.t); return '<li><b lang="en">' + esc(k.t) + '</b>' + (tp.ipa ? ' <span class="emp-ipa">/' + esc(tp.ipa) + '/</span>' : '') + (k.d ? ' terdengar seperti <i lang="en">' + esc(k.d) + '</i>' : (L.kosong ? '' : ' tidak terdengar jelas')) + (k.c ? '<br>' + esc(k.c) : '') + (tp.tips.length ? '<br>' + tp.tips.map(esc).join('<br>') : '') + '</li>'; }).join('') + '</ul>' : '<p class="nw-p">Semua kata terdengar jelas. Lanjut ke butir berikutnya.</p>');
+      tombol = alat + '<div class="snh-act"><button class="btn primary" type="button" data-q="empNext" data-fk="emp-next">' + (s.pos + 1 >= tot ? 'Selesai' : 'Berikutnya') + '</button>' + (ada.mic ? '<button class="btn" type="button" data-q="empUcap" data-fk="emp-ulang">Coba lagi</button>' : '') + '</div>';
+    } else {
+      tengah = s.galat ? '<p class="nw-p emp-galat" role="alert">' + esc(s.galat) + '</p>' : '';
+      tombol = alat + '<div class="snh-act">' + (ada.mic ? '<button class="btn primary" type="button" data-q="empUcap" data-fk="emp-ucap">Ucapkan</button>' : '<button class="btn primary" type="button" disabled>Mikrofon tidak tersedia</button>') + '<button class="btn" type="button" data-q="empNext" data-fk="emp-lewati">Lewati</button>' + (s.gb && ada.lama ? '<button class="btn" type="button" data-q="empUcapLama" data-fk="emp-lama">Pakai pengenal suara</button>' : '') + '</div>' +
+        (ada.mic ? '' : '<p class="nw-fine">Peramban ini belum punya pengenal suara. Pakai Chrome atau Safari terbaru untuk menilai ucapan; tombol Dengar tetap bisa dipakai.</p>');
+    }
+  }
+  return head + kartu + tengah + tombol + cat;
+}
+function empDraw() {
+  const sec = $('#empBody'); if (!sec) return;
+  const ae = document.activeElement, fk = ae && ae.dataset && sec.contains(ae) ? ae.dataset.fk : null;
+  sec.innerHTML = empHtml(EMP, { tts: emkTtsOk() || emk2Online(), mic: empMicOk() || emp6Bisa(), bunyi: emp6Bisa(), lama: empMicOk() });
+  if (fk) { const el = sec.querySelector('[data-fk="' + fk + '"]:not([disabled])'); if (el) { try { el.focus({ preventScroll: true }); } catch (e) { /* abaikan */ } } }
+}
+function empLive() { const e = $('#empLive'); if (e) e.textContent = EMP.final || EMP.interim || EMP.hint || 'Mikrofon menyala, silakan bicara...'; }
+function empClr() { (EMP.tm || []).forEach(t => clearTimeout(t)); EMP.tm = []; }
+function empStopMic() { const r = EMP.rec; EMP.rec = null; empClr(); if (r) { try { r.onresult = null; r.onend = null; r.onerror = null; r.onaudiostart = null; r.onspeechstart = null; r.stop(); } catch (e) { /* abaikan */ } try { r.abort(); } catch (e) { /* abaikan */ } } EMP.final = ''; EMP.interim = ''; EMP.aud = false; EMP.hint = ''; }
+function empPaksa(r) {   // EMP-5: peramban tidak mengabarkan "selesai": akhiri dengan teks yang sudah ada, tanpa menunggu onend
+  if (EMP.rec !== r || EMP.fase !== 'rekam') return;
+  const t = (EMP.final || EMP.interim || '').trim(), err = EMP.err, aud = EMP.aud;
+  empStopMic(); empSelesaiRekam(t, t ? err : (err || (aud ? '' : 'tak-merespons')));
+}
+function empStop() { try { emkStop(); } catch (e) { /* abaikan */ } const rekam = EMP.fase === 'rekam'; empStopMic(); if (rekam) EMP.fase = 'siap'; }
+function empSelesaiRekam(t, err) {
+  EMP.rec = null; EMP.final = ''; EMP.interim = ''; empClr(); EMP.aud = false; EMP.hint = '';
+  if (err === 'not-allowed' || err === 'service-not-allowed') { EMP.fase = 'siap'; EMP.galat = 'Izin mikrofon ditolak. Izinkan mikrofon di pengaturan peramban, lalu coba lagi.'; }
+  else if (err === 'audio-capture') { EMP.fase = 'siap'; EMP.galat = 'Mikrofon tidak ditemukan.'; }
+  else if (err === 'network') { EMP.fase = 'siap'; EMP.galat = 'Pengenal suara butuh internet. Coba lagi saat daring.'; }
+  else if (!t && err === 'tak-merespons') { EMP.fase = 'siap'; EMP.galat = 'Pengenal suara tidak merespons di peramban ini. Periksa izin mikrofon atau coba Chrome terbaru, lalu coba lagi.'; }
+  else if (!t && err === 'language-not-supported') { EMP.fase = 'siap'; EMP.galat = 'Pengenal suara di peramban ini belum mendukung bahasa Inggris (en-US).'; }
+  else if (!t && err && err !== 'no-speech' && err !== 'aborted') { EMP.fase = 'siap'; EMP.galat = 'Pengenal suara gagal (kode: ' + String(err).replace(/[^a-z-]/gi, '').slice(0, 30) + '). Coba lagi.'; }
+  else if (!t) { EMP.fase = 'siap'; EMP.galat = 'Tidak ada suara terdengar. Dekatkan perangkat ke mulut dan coba lagi.'; }
+  else {
+    const deck = EMP_DECK[EMP.lv] || EMP_DECK.sedang, it = deck[EMP.items[EMP.pos]], L = empNilai(it[0], t);
+    EMP.last = L; EMP.fase = 'hasil'; EMP.galat = ''; EMP.best[EMP.pos] = empPilihBest(EMP.best[EMP.pos], L);
+  }
+  empDraw();
+  if (EMP.fase === 'hasil') { const e = $('#empBody [data-fk="emp-next"]'); if (e) { try { e.focus({ preventScroll: true }); } catch (x) { /* abaikan */ } } }
+}
+function empMulai() {
+  if (EMP.fase === 'rekam' || EMP.fase === 'selesai') return;
+  if (!empMicOk()) { EMP.galat = 'Peramban ini belum punya pengenal suara.'; empDraw(); return; }
+  const C = window.SpeechRecognition || window.webkitSpeechRecognition; let r;
+  try { emkStop(); } catch (e) { /* abaikan */ } try { espStopMic(); espStopSay(); } catch (e) { /* abaikan */ }
+  try { r = new C(); r.lang = 'en-US'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = false; } catch (e) { EMP.galat = 'Mikrofon tidak bisa dimulai.'; empDraw(); return; }
+  EMP.final = ''; EMP.interim = ''; EMP.err = ''; EMP.galat = ''; EMP.fase = 'rekam';
+  r.onresult = ev => { if (EMP.rec !== r) return; try { let f = '', t = ''; for (let i = 0; i < ev.results.length; i++) { const x = ev.results[i], s = x && x[0] ? String(x[0].transcript) : ''; if (x && x.isFinal) f += (f ? ' ' : '') + s; else t += (t ? ' ' : '') + s; } EMP.aud = true; EMP.hint = ''; EMP.final = empBersih(f); EMP.interim = empBersih(t); empLive(); } catch (e) { /* abaikan */ } };
+  r.onaudiostart = () => { if (EMP.rec !== r) return; EMP.aud = true; EMP.hint = ''; empLive(); };
+  r.onspeechstart = () => { if (EMP.rec !== r) return; EMP.aud = true; EMP.hint = ''; empLive(); };
+  r.onerror = ev => { if (EMP.rec !== r) return; EMP.err = String(ev && ev.error || ''); EMP.tm.push(setTimeout(() => { if (EMP.rec === r && EMP.fase === 'rekam') empPaksa(r); }, EMP_T_STOP)); };
+  r.onend = () => { if (EMP.rec !== r) return; const t = (EMP.final || EMP.interim || '').trim(), err = EMP.err; if (EMP.fase !== 'rekam' || !empOn()) { empStopMic(); if (EMP.fase === 'rekam') EMP.fase = 'siap'; empDraw(); return; } empSelesaiRekam(t, err); };
+  EMP.rec = r; EMP.aud = false; EMP.hint = ''; empClr();
+  try {
+    r.start();
+    EMP.tm.push(setTimeout(() => { if (EMP.rec === r && EMP.fase === 'rekam' && !EMP.aud) { EMP.hint = 'Belum ada suara masuk. Periksa izin mikrofon dan bicara lebih dekat.'; empLive(); } }, EMP_T_HINT));
+    EMP.tm.push(setTimeout(() => { if (EMP.rec === r && EMP.fase === 'rekam' && !EMP.aud) empPaksa(r); }, EMP_T_MATI));
+    EMP.tm.push(setTimeout(() => { if (EMP.rec === r && EMP.fase === 'rekam') QACT.empBerhenti(); }, EMP_T_MAX));
+  } catch (e) { EMP.rec = null; EMP.fase = 'siap'; EMP.galat = 'Mikrofon tidak bisa dimulai.'; }
+  empDraw();
+}
+function empMount() {
+  const root = $('#nwEnglishBody'); if (!root) return;
+  const cards = root.querySelectorAll('.nw-card'), old = cards[cards.length - 1]; if (!old) return;
+  if (!EMP.items.length || EMP.lv !== emkLevel()) empNew();
+  const sec = document.createElement('section'); sec.className = 'nw-card emp-wrap'; sec.id = 'empBody'; sec.setAttribute('aria-label', 'Pronunciation');
+  old.replaceWith(sec); empDraw(); emk2Muat();
+  emtLoad().then(() => { if (empOn() && EMP.lv !== emkLevel() && EMP.fase !== 'rekam') { empNew(); empDraw(); } });
+}
+QACT.empDengar = () => { if (EMP.fase === 'selesai') return; const deck = EMP_DECK[EMP.lv] || EMP_DECK.sedang; if (!emkSay(deck[EMP.items[EMP.pos]][0])) toast('Suara tidak tersedia'); };
+QACT.empPelan = () => { if (EMP.fase === 'selesai') return; const deck = EMP_DECK[EMP.lv] || EMP_DECK.sedang; try { emkStop(); } catch (e) { /* abaikan */ } let ok = false; try { ok = !!espBicara(deck[EMP.items[EMP.pos]][0], () => { /* selesai */ }, true, { perangkat: true, pelan: true }); } catch (e) { ok = false; } if (!ok) toast('Suara perangkat tidak tersedia'); };
+QACT.empUcap = () => { empMulai(); };
+QACT.empBerhenti = () => { const r = EMP.rec; if (EMP.fase !== 'rekam' || !r) return; empClr(); EMP.tm.push(setTimeout(() => empPaksa(r), EMP_T_STOP)); try { r.stop(); } catch (e) { empPaksa(r); } };
+QACT.empBatal = () => { if (EMP.fase !== 'rekam') return; empStop(); empDraw(); };
+QACT.empNext = () => { if (EMP.fase === 'rekam' || EMP.fase === 'selesai') return; try { emkStop(); } catch (e) { /* abaikan */ } EMP.galat = ''; EMP.last = null; if (EMP.pos + 1 >= EMP.items.length) EMP.fase = 'selesai'; else { EMP.pos++; EMP.fase = 'siap'; } empDraw(); const e = $('#empBody [data-fk="emp-ucap"],#empBody [data-fk="emp-baru"]'); if (e) { try { e.focus({ preventScroll: true }); } catch (x) { /* abaikan */ } } };
+QACT.empBaru = () => { empStop(); empNew(); empDraw(); };
+{ const baseNwEmp = nwRender; nwRender = function (key) {
+  baseNwEmp.apply(this, arguments);
+  if (key === 'english') { if (nwTab.english === 'pron') empMount(); else empStop(); }
+}; }
+{ const baseShowEmp = showView; showView = function (v) { if (v !== 'english') empStop(); return baseShowEmp.apply(this, arguments); }; }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { empStop(); if ($('#empBody')) empDraw(); } });
+{ const baseWipeEmp = odWipe; odWipe = function () { empStop(); EMP.items = []; EMP.best = []; EMP.last = null; EMP.galat = ''; return baseWipeEmp.apply(this, arguments); }; }
+window.DL = Object.freeze(Object.assign({}, window.DL, { emp1: Object.freeze({ deck: EMP_DECK, kata: EMP_KATA, kunci: empKunci, kataAsli: empKata, sim: empSim, nilai: empNilai, tip: empTip, baru: empBaru, ringkas: empRingkas, html: empHtml, sesi: EMP_SESI, state: () => ({ lv: EMP.lv, pos: EMP.pos, fase: EMP.fase, n: EMP.items.length, rec: !!EMP.rec, galat: EMP.galat, aud: EMP.aud, hint: EMP.hint, tm: EMP.tm.length }) }) }));
+/* ===== EMP-1-end ===== */
+/* ===== EMP-6a-begin (3 Des 2026): English Mastery > Pronunciation, PENILAIAN BUNYI bagian a: LOGIKA + JARINGAN. Keputusan pemilik: pronunciation dinilai oleh Gemini 4 Hydrogen lewat Worker English yang SAMA (rute baru POST /pron). BELUM ada mikrofon baru, tombol, atau tampilan: hanya fungsi yang membuat WAV 16 kHz mono dari potongan sampel, memeriksa senyap, menyusun badan permintaan, memanggil /pron, dan menerjemahkan jawaban ke bentuk hasil yang sama dengan empNilai (kata[].s ok/kurang) ditambah skor 0-100 per kata. Rekaman hanya ada di memori selama satu panggilan: tidak disimpan, tidak ikut cadangan. Dipanggil hanya lewat DL.emp6 (bagian b memasang perekam dan tampilan). Membalik: hapus blok ini. ===== */
+const EMP6_SR = 16000, EMP6_MAX_S = 30, EMP6_MIN_S = 0.4, EMP6_MS = 32000, EMP6_LULUS = 80, EMP6_SENYAP = 0.01, EMP6_MAXW = 24, EMP6_MAXC = 200;
+function emp6Wav(chunks, sr) {   // MURNI: potongan sampel (Float32Array atau larik angka, laju sr) -> Uint8Array WAV PCM 16-bit mono 16 kHz; null bila masukan tak sah atau kurang dari 0,4 dtk; lebih dari 30 dtk dipotong
+  if (!Array.isArray(chunks) || typeof sr !== 'number' || !isFinite(sr) || sr < 8000 || sr > 192000) return null;
+  let n = 0; for (const c of chunks) { if (!c || typeof c.length !== 'number') return null; n += c.length; }
+  n = Math.min(n, Math.floor(EMP6_MAX_S * sr)); if (n < 1) return null;
+  const x = new Float32Array(n); let o = 0;
+  for (const c of chunks) { if (o >= n) break; const m = Math.min(c.length, n - o); for (let i = 0; i < m; i++) x[o + i] = +c[i]; o += m; }
+  const k = sr / EMP6_SR, len = Math.floor(n / k);
+  if (len < Math.ceil(EMP6_MIN_S * EMP6_SR)) return null;
+  const buf = new ArrayBuffer(44 + len * 2), v = new DataView(buf), w = (p, s) => { for (let i = 0; i < s.length; i++) v.setUint8(p + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + len * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, EMP6_SR, true); v.setUint32(28, EMP6_SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, len * 2, true);
+  for (let i = 0; i < len; i++) {
+    const a = Math.floor(i * k), b = Math.max(a + 1, Math.min(n, Math.floor((i + 1) * k)));
+    let s = 0; for (let j = a; j < b; j++) s += x[j]; s /= (b - a);
+    if (!isFinite(s)) s = 0; s = Math.max(-1, Math.min(1, s));
+    v.setInt16(44 + i * 2, Math.round(s < 0 ? s * 32768 : s * 32767), true);
+  }
+  return new Uint8Array(buf);
+}
+function emp6Puncak(w) {   // MURNI: puncak mutlak 0..1 dari data WAV (sesudah kepala 44 byte); 0 bila bukan Uint8Array atau kosong
+  if (!(w instanceof Uint8Array) || w.length < 46) return 0;
+  const v = new DataView(w.buffer, w.byteOffset, w.byteLength); let p = 0;
+  for (let i = 44; i + 1 < w.length; i += 2) { const a = Math.abs(v.getInt16(i, true)); if (a > p) p = a; }
+  return p / 32768;
+}
+function emp6Senyap(w) { return emp6Puncak(w) < EMP6_SENYAP; }   // MURNI: tak ada suara berarti (puncak di bawah 1% skala penuh): tidak dikirim ke AI
+function emp6B64(u) { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
+function emp6Teks(target) {   // MURNI: kalimat target bersih (kata asli, maks 24 kata, maks 200 huruf) atau ''
+  const t = empKata(target).slice(0, EMP6_MAXW).join(' ');
+  return t.length > EMP6_MAXC ? '' : t;
+}
+function emp6Badan(target, wav) {   // MURNI: badan JSON POST /pron { text, audio } atau null
+  const t = emp6Teks(target);
+  if (!t || !(wav instanceof Uint8Array) || wav.length < 44 + Math.ceil(EMP6_MIN_S * EMP6_SR) * 2 || wav.length > 44 + EMP6_MAX_S * EMP6_SR * 2) return null;
+  return JSON.stringify({ text: t, audio: emp6B64(wav) });
+}
+function emp6Parse(j, target) {   // MURNI: jawaban Worker -> hasil bentuk empNilai (+ n skor 0-100, c catatan, skor, heard, tip, bunyi) atau null bila bentuknya salah
+  const t = emp6Teks(target), tw = t ? t.split(' ') : [];
+  if (!tw.length || !j || typeof j !== 'object' || j.ok !== true || !Array.isArray(j.kata) || j.kata.length !== tw.length) return null;
+  const heard = empBersih(j.heard).slice(0, 300), sunyi = heard === '', kata = [];
+  for (let i = 0; i < tw.length; i++) {
+    const x = j.kata[i]; if (!x || typeof x !== 'object') return null;
+    const s = x.s; if (typeof s !== 'number' || !isFinite(s) || s < 0 || s > 100) return null;
+    const n = sunyi ? 0 : Math.round(s), ok = n >= EMP6_LULUS;
+    kata.push({ t: tw[i], s: ok ? 'ok' : 'kurang', n, d: empBersih(x.d).slice(0, 40), c: ok ? '' : empBersih(x.c).slice(0, 220) });
+  }
+  const skor = Math.round(kata.reduce((a, x) => a + x.n, 0) / kata.length);
+  return { kata, benar: kata.filter(x => x.s === 'ok').length, total: kata.length, persen: skor, skor, lebih: [], kosong: sunyi, bunyi: true, heard, tip: empBersih(j.tip).slice(0, 240) };
+}
+function emp6Kode(status, teks) {   // MURNI: status HTTP + teks galat Worker -> 'cfg' | 'kuota' | 'format' | 'baca' | 'gagal'
+  const s = Number(status), t = typeof teks === 'string' ? teks : '';
+  if (s === 401 || s === 403 || s === 404 || s === 415 || /GEMINI_API_KEY|Token perangkat|tidak diizinkan|khusus halaman/i.test(t)) return 'cfg';
+  if (s === 429) return 'kuota';
+  if (s === 400 || s === 413) return 'format';
+  if (/tidak bisa dibaca/i.test(t)) return 'baca';
+  return 'gagal';
+}
+const EMP6_PESAN = Object.freeze({
+  cfg: 'Penilaian bunyi belum siap: periksa alamat Worker English, token, dan kunci Gemini di Pengaturan. Worker harus sudah dipasang ulang dengan kode terbaru (rute /pron).',
+  kuota: 'Penilaian bunyi sedang dibatasi (terlalu sering atau kuota habis). Tunggu sebentar lalu coba lagi.',
+  format: 'Rekaman tidak diterima penilai. Rekam lagi.',
+  baca: 'Jawaban penilai tidak bisa dibaca. Coba rekam lagi.',
+  gagal: 'Penilaian bunyi gagal atau terlalu lama. Periksa internet, lalu coba lagi.',
+  senyap: 'Tidak ada suara terdengar. Dekatkan perangkat ke mulut dan coba lagi.'
+});
+function emp6Pesan(kode) { return Object.prototype.hasOwnProperty.call(EMP6_PESAN, kode) ? EMP6_PESAN[kode] : EMP6_PESAN.gagal; }
+function emp6Tujuan() {   // alamat /pron + header Worker English (HANYA isian halaman English; tanpa X-DL-Model), atau null bila belum siap
+  if (typeof AIPS === 'undefined' || !AIPS.ready || AIPS.blocked) return null;
+  if (!aiPgReady('english').ok) return null;
+  const h = aiPgHead({ page: 'english' }), u = aiPgUrl(h.url); if (!u) return null;
+  const hd = Object.assign({}, h.h); delete hd['X-DL-Model'];
+  return { url: u.origin + '/pron', h: hd };
+}
+async function emp6Nilai(target, wav) {   // -> hasil emp6Parse; galat = Error dengan .kode ('senyap' | 'cfg' | 'format' | 'kuota' | 'baca' | 'gagal'); senyap dan salah masukan TIDAK memakai jaringan
+  const gal = (kode, m) => { const e = new Error(m || kode); e.kode = kode; return e; };
+  if (!emp6Teks(target) || !(wav instanceof Uint8Array)) throw gal('format', 'masukan');
+  if (emp6Senyap(wav)) throw gal('senyap', 'senyap');
+  const tj = emp6Tujuan(); if (!tj) throw gal('cfg', 'Worker English belum siap');
+  const bd = emp6Badan(target, wav); if (!bd) throw gal('format', 'rekaman tak sah');
+  const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), EMP6_MS) : 0;
+  try {
+    let r; try { r = await fetch(tj.url, { method: 'POST', headers: tj.h, body: bd, cache: 'no-store', signal: ac ? ac.signal : undefined }); } catch (e) { throw gal('gagal', 'jaringan'); }
+    let t = ''; try { t = await r.text(); } catch (e) { throw gal('gagal', 'baca'); }
+    if (!r.ok) { let m = t; try { const j = JSON.parse(t); if (j && j.error && typeof j.error.message === 'string') m = j.error.message; } catch (e) { /* bukan JSON */ } throw gal(emp6Kode(r.status, m), 'HTTP ' + r.status); }
+    let j = null; try { j = JSON.parse(t); } catch (e) { /* bukan JSON */ }
+    const L = emp6Parse(j, target); if (!L) throw gal('baca', 'bentuk jawaban');
+    return L;
+  } finally { clearTimeout(tm); }
+}
+window.DL = Object.freeze(Object.assign({}, window.DL, { emp6: Object.freeze({ wav: emp6Wav, puncak: emp6Puncak, senyap: emp6Senyap, b64: emp6B64, teks: emp6Teks, badan: emp6Badan, parse: emp6Parse, kode: emp6Kode, pesan: emp6Pesan, tujuan: emp6Tujuan, nilai: emp6Nilai, LULUS: EMP6_LULUS, SR: EMP6_SR, MAX_S: EMP6_MAX_S, MIN_S: EMP6_MIN_S, MS: EMP6_MS, SENYAP: EMP6_SENYAP }) }));
+/* ===== EMP-6a-end ===== */
+/* ===== EMP-6b-begin (3 Des 2026): English Mastery > Pronunciation, PENILAIAN BUNYI bagian b: PEREKAM + ALUR. Bila Worker English siap (emp6Tujuan) dan peramban punya getUserMedia + AudioContext, tombol Ucapkan MEREKAM audio sendiri (tanpa pengenal suara peramban), Selesai bicara mengirim WAV ke /pron lewat emp6Nilai, hasil skor 0-100 per kata ikut empHtml. Pengenal suara lama = cadangan (Worker belum siap, tanpa perekam, atau tombol Pakai pengenal suara sesudah gagal). Rekaman hanya di memori selama satu butir: tidak disimpan. Membalik: hapus blok ini dan balikkan patch_emp6b.py. ===== */
+const EMP6R = { id: 0, ctx: null, st: null, src: null, pr: null, gn: null, ch: [], n: 0, peak: 0, t0: 0, iv: 0, lama: false };
+const EMP6_HINT_MS = 4000, EMP6_TICK = 500, EMP6_CAPX = 1.1;
+function emp6RekamOk() { try { return !!(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function' && (window.AudioContext || window.webkitAudioContext)); } catch (e) { return false; } }
+function emp6Bisa() { try { return emp6RekamOk() && emp6Tujuan() !== null; } catch (e) { return false; } }
+function emp6Petunjuk(ms, peak) {   // MURNI: teks petunjuk layar saat merekam; peringatan hanya bila >= 4 dtk dan puncak < 1%
+  return (Number(ms) >= EMP6_HINT_MS && !(Number(peak) >= EMP6_SENYAP)) ? 'Belum ada suara masuk. Periksa izin mikrofon dan bicara lebih dekat.' : 'Merekam. Ucapkan kalimatnya, lalu tekan Selesai bicara.';
+}
+function emp6GalatMik(nama) {   // MURNI: nama galat getUserMedia -> pesan (nama tidak pernah ditampilkan)
+  const n = String(nama == null ? '' : nama);
+  if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') return 'Izin mikrofon ditolak. Izinkan mikrofon di pengaturan peramban, lalu coba lagi.';
+  if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') return 'Mikrofon tidak ditemukan.';
+  if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') return 'Mikrofon sedang dipakai aplikasi lain atau tidak bisa dibuka. Tutup aplikasi lain, lalu coba lagi.';
+  return 'Mikrofon tidak bisa dimulai.';
+}
+function emp6Bebas() {   // lepas perekam: pewaktu, simpul audio, trek mikrofon, konteks (aman dipanggil berulang)
+  clearInterval(EMP6R.iv); EMP6R.iv = 0;
+  try { if (EMP6R.pr) { EMP6R.pr.onaudioprocess = null; EMP6R.pr.disconnect(); } } catch (e) { /* abaikan */ }
+  try { if (EMP6R.src) EMP6R.src.disconnect(); } catch (e) { /* abaikan */ }
+  try { if (EMP6R.gn) EMP6R.gn.disconnect(); } catch (e) { /* abaikan */ }
+  try { if (EMP6R.st) EMP6R.st.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* abaikan */ } }); } catch (e) { /* abaikan */ }
+  try { if (EMP6R.ctx && EMP6R.ctx.state !== 'closed') EMP6R.ctx.close(); } catch (e) { /* abaikan */ }
+  EMP6R.ctx = null; EMP6R.st = null; EMP6R.src = null; EMP6R.pr = null; EMP6R.gn = null;
+}
+async function emp6Rekam() {
+  if (EMP.fase === 'rekam' || EMP.fase === 'selesai' || EMP.fase === 'nilai') return;
+  try { emkStop(); } catch (e) { /* abaikan */ } try { espStopMic(); espStopSay(); } catch (e) { /* abaikan */ }
+  emp6Bebas(); const id = ++EMP6R.id;
+  EMP6R.ch = []; EMP6R.n = 0; EMP6R.peak = 0;
+  EMP.final = ''; EMP.interim = ''; EMP.err = ''; EMP.galat = ''; EMP.last = null; EMP.fase = 'rekam'; EMP.mode = 'audio'; EMP.hint = 'Meminta izin mikrofon...'; empDraw();
+  const gagal = m => { if (EMP6R.id !== id) return; emp6Bebas(); EMP6R.id++; EMP.fase = 'siap'; EMP.mode = ''; EMP.hint = ''; EMP.galat = m; EMP.gb = empMicOk(); empDraw(); };
+  let st;
+  try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { gagal(emp6GalatMik(e && e.name)); return; }
+  if (EMP6R.id !== id || EMP.fase !== 'rekam') { try { st.getTracks().forEach(t => t.stop()); } catch (e) { /* abaikan */ } return; }   // dibatalkan selagi menunggu izin
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();
+    EMP6R.st = st; EMP6R.ctx = ctx;
+    if (ctx.state === 'suspended' && typeof ctx.resume === 'function') { try { await ctx.resume(); } catch (e) { /* abaikan */ } }
+    if (EMP6R.id !== id || EMP.fase !== 'rekam') { emp6Bebas(); return; }
+    const sr = ctx.sampleRate, cap = Math.floor(EMP6_MAX_S * EMP6_CAPX * sr), src = ctx.createMediaStreamSource(st), pr = ctx.createScriptProcessor(4096, 1, 1), gn = ctx.createGain();
+    gn.gain.value = 0; src.connect(pr); pr.connect(gn); gn.connect(ctx.destination); EMP6R.src = src; EMP6R.pr = pr; EMP6R.gn = gn;
+    pr.onaudioprocess = ev => {
+      if (EMP6R.id !== id || EMP6R.pr !== pr || EMP6R.n >= cap) return;
+      try { const d = ev.inputBuffer.getChannelData(0), c = new Float32Array(d.length); c.set(d); EMP6R.ch.push(c); EMP6R.n += c.length; let p = EMP6R.peak; for (let i = 0; i < c.length; i++) { const a = c[i] < 0 ? -c[i] : c[i]; if (a > p) p = a; } EMP6R.peak = p; } catch (e) { /* abaikan */ }
+    };
+    EMP6R.t0 = Date.now(); EMP.hint = emp6Petunjuk(0, 0); empLive();
+    EMP6R.iv = setInterval(() => {
+      if (EMP6R.id !== id || EMP.fase !== 'rekam') return;
+      const ms = Date.now() - EMP6R.t0; if (ms >= EMP6_MAX_S * 1000) { emp6Selesai(); return; }
+      const h = emp6Petunjuk(ms, EMP6R.peak); if (h !== EMP.hint) { EMP.hint = h; empLive(); }
+    }, EMP6_TICK);
+  } catch (e) { gagal('Mikrofon tidak bisa dimulai.'); }
+}
+async function emp6Selesai() {   // berhenti merekam, kirim ke /pron, tampilkan hasil
+  if (EMP.fase !== 'rekam' || EMP.mode !== 'audio') return;
+  const id = EMP6R.id, pos = EMP.pos, sr = EMP6R.ctx ? EMP6R.ctx.sampleRate : 0, ch = EMP6R.ch; EMP6R.ch = []; EMP6R.n = 0;
+  emp6Bebas(); EMP.hint = '';
+  const it = (EMP_DECK[EMP.lv] || EMP_DECK.sedang)[EMP.items[pos]], wav = emp6Wav(ch, sr);
+  if (!wav) { EMP6R.id++; EMP.fase = 'siap'; EMP.mode = ''; EMP.galat = 'Rekaman terlalu pendek. Tekan Ucapkan, lalu bicara minimal setengah detik.'; EMP.gb = false; empDraw(); return; }
+  EMP.fase = 'nilai'; empDraw();
+  let L = null, kode = '';
+  try { L = await emp6Nilai(it[0], wav); } catch (e) { kode = e && e.kode ? e.kode : 'gagal'; }
+  if (EMP6R.id !== id || EMP.fase !== 'nilai' || EMP.pos !== pos) return;   // dibatalkan atau pindah butir selagi menunggu
+  EMP.mode = '';
+  if (L) { EMP.last = L; EMP.fase = 'hasil'; EMP.galat = ''; EMP.gb = false; EMP.best[pos] = empPilihBest(EMP.best[pos], L); }
+  else { EMP.fase = 'siap'; EMP.galat = emp6Pesan(kode); EMP.gb = kode !== 'senyap' && empMicOk(); }
+  empDraw();
+  if (EMP.fase === 'hasil') { const e = $('#empBody [data-fk="emp-next"]'); if (e) { try { e.focus({ preventScroll: true }); } catch (x) { /* abaikan */ } } }
+}
+{ const baseMulai6 = empMulai; empMulai = function () {
+  if (EMP.fase === 'rekam' || EMP.fase === 'selesai' || EMP.fase === 'nilai') return;
+  EMP.gb = false; EMP.mode = '';
+  if (!EMP6R.lama && emp6Bisa()) { emp6Rekam(); return; }
+  return baseMulai6.apply(this, arguments);
+}; }
+{ const baseStop6 = empStop; empStop = function () {
+  if (EMP.fase === 'nilai' && document.hidden) return;   // layar mati selagi menilai: hasil tetap ditunggu
+  const nilai = EMP.fase === 'nilai'; EMP6R.id++; emp6Bebas(); EMP6R.ch = []; EMP6R.n = 0; EMP.mode = '';
+  const r = baseStop6.apply(this, arguments); if (nilai) EMP.fase = 'siap'; return r;
+}; }
+{ const bBer = QACT.empBerhenti; QACT.empBerhenti = function () { if (EMP.fase === 'rekam' && EMP.mode === 'audio') { emp6Selesai(); return; } return bBer.apply(this, arguments); }; }
+{ const bBat = QACT.empBatal; QACT.empBatal = function () { if (EMP.fase === 'nilai') { empStop(); empDraw(); return; } return bBat.apply(this, arguments); }; }
+{ const bNext = QACT.empNext; QACT.empNext = function () { if (EMP.fase === 'nilai') return; EMP.gb = false; return bNext.apply(this, arguments); }; }
+QACT.empUcapLama = () => { EMP6R.lama = true; try { empMulai(); } finally { EMP6R.lama = false; } };
+window.DL = Object.freeze(Object.assign({}, window.DL, { emp6b: Object.freeze({ petunjuk: emp6Petunjuk, galatMik: emp6GalatMik, rekamOk: emp6RekamOk, bisa: emp6Bisa, HINT_MS: EMP6_HINT_MS, state: () => ({ id: EMP6R.id, aktif: !!EMP6R.ctx, ch: EMP6R.ch.length, n: EMP6R.n, mode: EMP.mode || '', gb: !!EMP.gb, fase: EMP.fase, hint: EMP.hint }) }) }));
+/* ===== EMP-6b-end ===== */
+/* ===== EMK-3-begin (3 Des 2026): English Mastery > Hari ini > Kata hari ini, tombol Dengar ikut jalur ONLINE (temuan E7 dari EMP-4). Sebelumnya emhDraw memberi emkTtsOk() (hanya suara perangkat) sebagai penanda suara, jadi bila Worker English siap tetapi perangkat TANPA suara bawaan, tombol Dengar mati "Suara tidak tersedia" padahal emkSay (EMK-2) bisa bicara lewat /tts. Perbaikan: (1) emhHtml menerima suara perangkat ATAU jalur online siap; (2) pengaturan AI per halaman juga dimuat saat tab Hari ini dipasang, dan sesudah siap tab yang terbuka (Kosakata atau Hari ini) digambar ulang. Tanpa simpanan baru, tanpa panggilan AI baru. Membalik: alat/patch_emk3.py <src> --reverse. ===== */
+{ const baseHtmlH3 = emhHtml; emhHtml = function () { const a = Array.prototype.slice.call(arguments); a[2] = !!a[2] || emk2Online(); return baseHtmlH3.apply(this, a); }; }
+emk2Muat = function () {   // menggantikan EMK-2: sesudah pengaturan siap, tab yang sedang terbuka digambar ulang (Kosakata dan Hari ini)
+  try { if (typeof AIPS !== 'undefined' && !AIPS.ready && !EMK2.muat) { EMK2.muat = true; aiPgLoad().then(() => { if (emkOn()) emkDraw(); if (emhOn()) emhDraw(); }, () => { /* abaikan */ }); } } catch (e) { /* abaikan */ }
+};
+{ const baseMountH3 = emhMount; emhMount = function () { const r = baseMountH3.apply(this, arguments); emk2Muat(); return r; }; }
+/* ===== EMK-3-end ===== */
+/* ===== EMK-4-begin (3 Des 2026): English Mastery > Hari ini > Kata hari ini, tombol Dengar memberi tahu bila suara gagal. Sebelumnya QACT.emhDengar diam (tanpa toast) saat emkSay gagal (online gagal dan perangkat tanpa suara), sedangkan Kosakata (emkDengar) menampilkan "Suara tidak tersedia" (temuan EMK-3). Perilaku lain sama persis dengan emhDengar lama. */
+QACT.emhDengar = b => { const v = b && b.dataset ? b.dataset.v : ''; if (!/^[0-9]$/.test(v)) return; const dk = emkAktif(), ids = emhKata(new Date(), dk), i = +v; if (i >= ids.length) return; if (!emkSay(dk[ids[i]][0])) toast('Suara tidak tersedia'); };
+/* ===== EMK-4-end ===== */
